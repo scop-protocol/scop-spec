@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/sblabreu/scop-spec/schemas/social-projection.schema.json",
+  "title": "SCOPSocialPersonaProjection",
+  "description": "Selective outbound persona and inbound routing policy for a social network bridge plugin.",
+  "type": "object",
+  "required": [
+    "plugin",
+    "enabled",
+    "projectedIdentity",
+    "outboundPermissions",
+    "inboundRouting"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "plugin": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identifier of the target social bridge adapter (e.g., activitypub-bridge, matrix-messaging)."
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "projectedIdentity": {
+      "type": "object",
+      "required": ["displayName", "handle"],
+      "additionalProperties": true,
+      "properties": {
+        "displayName": {
+          "type": "string",
+          "minLength": 1
+        },
+        "handle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "avatarUrl": {
+          "type": "string",
+          "format": "uri"
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 500
+        }
+      }
+    },
+    "outboundPermissions": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string"
+      },
+      "description": "Explicit actions the social bridge is permitted to perform on behalf of the Principal."
+    },
+    "inboundRouting": {
+      "type": "object",
+      "required": ["defaultTier", "allowDirectMessagesFrom"],
+      "additionalProperties": false,
+      "properties": {
+        "defaultTier": {
+          "type": "string",
+          "enum": ["InnerCircle", "Business", "Unknown"]
+        },
+        "allowDirectMessagesFrom": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": ["InnerCircle", "Business", "Unknown"]
+          }
+        }
+      }
+    }
+  }
+}

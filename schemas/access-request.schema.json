@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/sblabreu/scop-spec/schemas/access-request.schema.json",
+  "title": "SCOPAccessRequest",
+  "description": "Capability and session handshake request sent by a Calling Entity to a Gatekeeper Node.",
+  "type": "object",
+  "required": ["intent", "supported_protocols"],
+  "additionalProperties": false,
+  "properties": {
+    "caller_webid": {
+      "type": "string",
+      "format": "uri",
+      "description": "Claimed WebID of the Calling Entity; MUST match the authenticated Solid-OIDC + DPoP token in production."
+    },
+    "intent": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120,
+      "description": "Untrusted free-text hint describing the caller's purpose; MUST NOT bypass tier or ACP rules."
+    },
+    "supported_protocols": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "List of transport, MCP, or social-bridge protocol identifiers supported by the caller."
+    }
+  }
+}

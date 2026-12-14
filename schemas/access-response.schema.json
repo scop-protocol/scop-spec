@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/sblabreu/scop-spec/schemas/access-response.schema.json",
+  "title": "SCOPAccessResponse",
+  "description": "Context-adapted capability response returned by the Gatekeeper after evaluating the three-way intersection.",
+  "type": "object",
+  "required": ["status", "matched_tier", "active_mode", "endpoints"],
+  "additionalProperties": false,
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": ["granted_scoped", "restricted_fallback"]
+    },
+    "matched_tier": {
+      "type": "string",
+      "enum": ["InnerCircle", "Business", "Unknown"]
+    },
+    "active_mode": {
+      "type": "string",
+      "enum": ["Available", "FocusWork", "Traveling", "EmergencyOnly"]
+    },
+    "device_context": {
+      "type": "object",
+      "description": "Optional non-sensitive host context metadata explaining active channel constraints.",
+      "properties": {
+        "device_type": {
+          "type": "string",
+          "enum": ["vehicle", "home_hub", "workstation", "mobile", "cloud"]
+        },
+        "motion_state": {
+          "type": "string",
+          "enum": ["parked", "driving", "stationary", "moving"]
+        },
+        "device_trust": {
+          "type": "string",
+          "enum": ["owner", "ephemeral_guest"]
+        }
+      },
+      "additionalProperties": true
+    },
+    "expires_in": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Session/token time-to-live in seconds."
+    },
+    "endpoints": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["protocol", "uri"],
+        "additionalProperties": true,
+        "properties": {
+          "protocol": {
+            "type": "string"
+          },
+          "uri": {
+            "type": "string",
+            "format": "uri"
+          },
+          "bearer_token": {
+            "type": "string",
+            "description": "Short-lived sender- or scope-bound JWT for accessing the endpoint."
+          },
+          "permitted_tools": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "constraints": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}
