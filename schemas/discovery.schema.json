@@ -1,20 +1,28 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/sblabreu/scop-spec/schemas/discovery.schema.json",
+  "$id": "https://w3id.org/scop/v1/schemas/discovery.schema.json",
   "title": "SCOPDiscoveryDocument",
-  "description": "Self-sovereign discovery document served at /.well-known/scop or via WebID RDF.",
+  "description": "Self-sovereign SCOP v1.0 discovery document served via WebID RDF dereferencing or at GET /.well-known/scop.",
   "type": "object",
   "required": ["principal_webid", "gatekeeper_uri", "supported_auth"],
   "additionalProperties": false,
   "properties": {
+    "protocol_version": {
+      "type": "string",
+      "pattern": "^1\\.[0-9]+$",
+      "default": "1.0",
+      "description": "SCOP major.minor wire protocol version supported by the Gatekeeper."
+    },
     "principal_webid": {
       "type": "string",
       "format": "uri",
-      "description": "Persistent WebID URI of the Principal."
+      "pattern": "^https://",
+      "description": "Persistent HTTPS WebID URI of the Principal; MUST match the target Principal WebID byte-for-byte."
     },
     "gatekeeper_uri": {
       "type": "string",
       "format": "uri",
+      "pattern": "^https://",
       "description": "HTTPS endpoint for POST /scop/access capability negotiation."
     },
     "supported_auth": {
@@ -24,7 +32,8 @@
       "items": {
         "type": "string",
         "enum": ["solid-oidc-dpop"]
-      }
+      },
+      "description": "Cryptographic sender-constrained authentication schemes accepted by the Gatekeeper."
     }
   }
 }

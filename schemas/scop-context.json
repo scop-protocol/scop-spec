@@ -1,0 +1,33 @@
+{
+  "@context": {
+    "@version": 1.1,
+    "scop": "https://w3id.org/scop/ns#",
+    "solid": "http://www.w3.org/ns/solid/terms#",
+    "as": "https://www.w3.org/ns/activitystreams#",
+    "xsd": "http://www.w3.org/2001/XMLSchema#",
+    "gatekeeper": {
+      "@id": "scop:gatekeeper",
+      "@type": "@id"
+    },
+    "linkedSocialActor": {
+      "@id": "scop:linkedSocialActor",
+      "@type": "@id"
+    },
+    "oidcIssuer": {
+      "@id": "solid:oidcIssuer",
+      "@type": "@id"
+    },
+    "alsoKnownAs": {
+      "@id": "as:alsoKnownAs",
+      "@type": "@id"
+    },
+    "principalWebId": {
+      "@id": "scop:principalWebId",
+      "@type": "@id"
+    },
+    "currentMode": {
+      "@id": "scop:currentMode",
+      "@type": "xsd:string"
+    }
+  }
+}

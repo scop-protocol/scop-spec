@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/sblabreu/scop-spec/schemas/social-projection.schema.json",
+  "$id": "https://w3id.org/scop/v1/schemas/social-projection.schema.json",
   "title": "SCOPSocialPersonaProjection",
-  "description": "Selective outbound persona and inbound routing policy for a social network bridge plugin.",
+  "description": "Selective, unlinkable outbound persona and cryptographically verified inbound routing policy (/profile/projections/<plugin>.json) for a social network bridge plugin.",
   "type": "object",
   "required": [
     "plugin",
@@ -16,6 +16,8 @@
     "plugin": {
       "type": "string",
       "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[a-z0-9][a-z0-9._-]*$",
       "description": "Identifier of the target social bridge adapter (e.g., activitypub-bridge, matrix-messaging)."
     },
     "enabled": {
@@ -24,19 +26,25 @@
     "projectedIdentity": {
       "type": "object",
       "required": ["displayName", "handle"],
-      "additionalProperties": true,
+      "additionalProperties": false,
       "properties": {
         "displayName": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u202A-\\u202E\\u2066-\\u2069]+$"
         },
         "handle": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u202A-\\u202E\\u2066-\\u2069]+$"
         },
         "avatarUrl": {
           "type": "string",
-          "format": "uri"
+          "format": "uri",
+          "pattern": "^https://",
+          "description": "HTTPS avatar asset URL; SHOULD use a persona-isolated CDN/proxy origin distinct from the Principal's root WebID domain."
         },
         "bio": {
           "type": "string",
@@ -48,7 +56,9 @@
       "type": "array",
       "uniqueItems": true,
       "items": {
-        "type": "string"
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^[a-z0-9][a-z0-9._-]*$"
       },
       "description": "Explicit actions the social bridge is permitted to perform on behalf of the Principal."
     },
@@ -59,7 +69,8 @@
       "properties": {
         "defaultTier": {
           "type": "string",
-          "enum": ["InnerCircle", "Business", "Unknown"]
+          "const": "Unknown",
+          "description": "Unverified external social actors MUST default to Unknown until native signature and bidirectional WebID linkage are verified."
         },
         "allowDirectMessagesFrom": {
           "type": "array",

@@ -1,0 +1,40 @@
+# SCOP Specification & Schema Licensing
+
+This repository employs a dual-artifact open-standards licensing model designed to enable royalty-free, clean-room implementations across open-source and commercial ecosystems:
+
+1. **Normative Specification & Architecture Decision Records (`SPEC.md`, `README.md`, `AGENTS.md`, and `docs/`):**
+   Licensed under the **Open Web Foundation Final Specification Agreement (OWFa 1.0)** (Copyright and Patent Grants), reproduced in Part I below.
+2. **Machine-Readable Schemas, JSON-LD Contexts & Conformance Test Vectors (`schemas/` and `vectors/`):**
+   Dual-licensed under the **Open Web Foundation Final Specification Agreement (OWFa 1.0)** and the **Apache License, Version 2.0**, summarized in Part II below.
+
+---
+
+## Part I — Open Web Foundation Final Specification Agreement (OWFa 1.0)
+
+### 1. The Purpose of this Agreement
+This Agreement sets forth the terms under which Contributors make certain copyright and patent grants to assure that the Specification ("SCOP — Sovereign Capability & Session Handshake Protocol Specification") may be freely copied, distributed, and implemented worldwide on a royalty-free basis.
+
+### 2. Copyright Grant
+1. **Copyright Grant to Specification.** Subject to the terms of this Agreement, each Contributor grants to You a perpetual (for the duration of the applicable copyright), worldwide, non-exclusive, no-charge, royalty-free, copyright license, without any obligation for accounting to Contributors, to reproduce, prepare derivative works of, publicly display, publicly perform, sublicense, distribute, and implement the full text of the Specification to the full extent of the Contributor's copyright interest in the Specification.
+2. **Attribution.** As a condition of the copyright grant, distributions of the Specification or derivative specifications must retain attribution to the SCOP Specification project and clearly distinguish modified derivative specifications from the canonical SCOP standard.
+
+### 3. Patent Non-Assertion & Royalty-Free Patent Promise
+1. **Promise.** Each Contributor irrevocably promises not to assert any Granted Claims (patent claims owned or controlled by the Contributor that are necessarily infringed by conforming implementation of the normative requirements of the Specification) against You for making, using, selling, offering for sale, importing, or distributing any Conforming Implementation of the Specification.
+2. **Defensive Suspension.** This promise terminates as to any entity that initiates patent litigation alleging that a Conforming Implementation of the Specification infringes any patent claim necessary to implement the Specification.
+
+### 4. No Warranty
+THE SPECIFICATION IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, QUIET ENJOYMENT, ACCURACY, OR NON-INFRINGEMENT.
+
+*(Full canonical legal text of OWFa 1.0 is published by the Open Web Foundation at https://www.openwebfoundation.org/the-agreements/the-owf-1-0-agreements-patent-and-copyright/owfa-1-0.)*
+
+---
+
+## Part II — Apache License, Version 2.0 (Applicable to `schemas/` and `vectors/`)
+
+Copyright 2026 SCOP Specification Contributors
+
+Licensed under the Apache License, Version 2.0 (the "License"); you may not use the files in `schemas/` and `vectors/` except in compliance with the License. You may obtain a copy of the License at:
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software, schemas, and test vectors distributed under the License are distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific language governing permissions and limitations under the License.

@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://w3id.org/scop/v1/schemas/session-token-claims.schema.json",
+  "title": "SCOPSessionJWTClaims",
+  "description": "Decoded JWT payload claims for a DPoP-bound SCOP v1.0 execution session token (JOSE typ: 'scop-session+jwt').",
+  "type": "object",
+  "required": [
+    "iss",
+    "sub",
+    "aud",
+    "scop_protocol",
+    "cnf",
+    "iat",
+    "nbf",
+    "exp",
+    "jti",
+    "policy_epoch"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "iss": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://",
+      "description": "Canonical HTTPS origin URI of the issuing Gatekeeper Node."
+    },
+    "sub": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^(https://|urn:scop:anonymous$)",
+      "description": "Authenticated WebID of the Calling Entity (or urn:scop:anonymous)."
+    },
+    "aud": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^(https|wss|coaps)://",
+      "description": "Exact negotiated endpoint URI (endpoints[i].uri); prevents cross-endpoint token replay."
+    },
+    "scop_protocol": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[a-z0-9][a-z0-9._-]*$",
+      "description": "Exact negotiated protocol identifier for this endpoint."
+    },
+    "cnf": {
+      "type": "object",
+      "required": ["jkt"],
+      "additionalProperties": false,
+      "properties": {
+        "jkt": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{43}$",
+          "description": "RFC 7638 base64url-encoded SHA-256 JWK thumbprint of the caller's DPoP public key."
+        }
+      }
+    },
+    "iat": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "nbf": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "exp": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "jti": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128
+    },
+    "policy_epoch": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Gatekeeper safety and policy revocation epoch active when the token was minted."
+    },
+    "device_trust": {
+      "type": "string",
+      "enum": ["owner", "ephemeral_guest"]
+    },
+    "permitted_tools": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      },
+      "description": "Allowlisted MCP tool names authorized for tools/list and tools/call."
+    }
+  }
+}

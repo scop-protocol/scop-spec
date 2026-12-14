@@ -1,10 +1,10 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/sblabreu/scop-spec/schemas/access-response.schema.json",
+  "$id": "https://w3id.org/scop/v1/schemas/access-response.schema.json",
   "title": "SCOPAccessResponse",
-  "description": "Context-adapted capability response returned by the Gatekeeper after evaluating the three-way intersection.",
+  "description": "Context-adapted, privacy-minimized capability response returned by the Gatekeeper after evaluating the five-stage three-way intersection.",
   "type": "object",
-  "required": ["status", "matched_tier", "active_mode", "endpoints"],
+  "required": ["status", "matched_tier", "endpoints"],
   "additionalProperties": false,
   "properties": {
     "status": {
@@ -17,11 +17,13 @@
     },
     "active_mode": {
       "type": "string",
-      "enum": ["Available", "FocusWork", "Traveling", "EmergencyOnly"]
+      "enum": ["Available", "FocusWork", "Traveling", "EmergencyOnly"],
+      "description": "Active availability mode of the Principal; MUST be omitted when matched_tier == 'Unknown'."
     },
     "device_context": {
       "type": "object",
-      "description": "Optional non-sensitive host context metadata explaining active channel constraints.",
+      "description": "Non-sensitive host context metadata explaining active channel constraints; MUST be omitted when matched_tier == 'Unknown'.",
+      "additionalProperties": false,
       "properties": {
         "device_type": {
           "type": "string",
@@ -29,19 +31,24 @@
         },
         "motion_state": {
           "type": "string",
-          "enum": ["parked", "driving", "stationary", "moving"]
+          "enum": ["parked", "driving", "stationary", "moving", "unknown"]
         },
         "device_trust": {
           "type": "string",
           "enum": ["owner", "ephemeral_guest"]
         }
-      },
-      "additionalProperties": true
+      }
+    },
+    "policy_epoch": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Monotonic safety and policy revocation epoch active at grant issuance."
     },
     "expires_in": {
       "type": "integer",
       "minimum": 1,
-      "description": "Session/token time-to-live in seconds."
+      "maximum": 3600,
+      "description": "Session/token time-to-live in seconds; REQUIRED when status == 'granted_scoped'."
     },
     "endpoints": {
       "type": "array",
@@ -49,30 +56,78 @@
       "items": {
         "type": "object",
         "required": ["protocol", "uri"],
-        "additionalProperties": true,
+        "additionalProperties": false,
         "properties": {
           "protocol": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[a-z0-9][a-z0-9._-]*$"
           },
           "uri": {
             "type": "string",
-            "format": "uri"
+            "format": "uri",
+            "pattern": "^(https|wss|coaps)://"
           },
-          "bearer_token": {
+          "session_token": {
             "type": "string",
-            "description": "Short-lived sender- or scope-bound JWT for accessing the endpoint."
+            "minLength": 16,
+            "description": "Short-lived DPoP-bound SCOP session JWT (typ: scop-session+jwt) scoped to this exact endpoint URI."
           },
           "permitted_tools": {
             "type": "array",
+            "uniqueItems": true,
             "items": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
             }
           },
           "constraints": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u202A-\\u202E\\u2066-\\u2069]+$",
+            "description": "Single-line untrusted explanatory constraint string; Calling Entities MUST isolate from LLM system prompts."
           }
         }
       }
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": { "const": "granted_scoped" }
+        },
+        "required": ["status"]
+      },
+      "then": {
+        "required": ["expires_in"],
+        "properties": {
+          "endpoints": {
+            "items": {
+              "required": ["session_token"]
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "matched_tier": { "const": "Unknown" }
+        },
+        "required": ["matched_tier"]
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            { "required": ["active_mode"] },
+            { "required": ["device_context"] }
+          ]
+        }
+      }
+    }
+  ]
 }

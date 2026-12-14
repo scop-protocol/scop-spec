@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://w3id.org/scop/v1/schemas/problem-details.schema.json",
+  "title": "SCOPProblemDetails",
+  "description": "RFC 9457 Problem Details error envelope (application/problem+json) returned on non-2xx SCOP HTTP responses.",
+  "type": "object",
+  "required": ["type", "title", "status", "error_code"],
+  "additionalProperties": false,
+  "properties": {
+    "type": {
+      "type": "string",
+      "format": "uri",
+      "enum": [
+        "https://w3id.org/scop/problems/invalid-request",
+        "https://w3id.org/scop/problems/auth-required",
+        "https://w3id.org/scop/problems/use-dpop-nonce",
+        "https://w3id.org/scop/problems/webid-mismatch",
+        "https://w3id.org/scop/problems/policy-denied",
+        "https://w3id.org/scop/problems/empty-intersection",
+        "https://w3id.org/scop/problems/unsupported-media-type",
+        "https://w3id.org/scop/problems/rate-limited",
+        "https://w3id.org/scop/problems/policy-unavailable"
+      ]
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160
+    },
+    "status": {
+      "type": "integer",
+      "enum": [400, 401, 403, 415, 429, 503]
+    },
+    "error_code": {
+      "type": "string",
+      "enum": [
+        "invalid_request",
+        "auth_required",
+        "use_dpop_nonce",
+        "webid_mismatch",
+        "policy_denied",
+        "empty_intersection",
+        "unsupported_media_type",
+        "rate_limited",
+        "policy_unavailable"
+      ]
+    },
+    "detail": {
+      "type": "string",
+      "maxLength": 512
+    },
+    "instance": {
+      "type": "string",
+      "format": "uri"
+    }
+  }
+}
