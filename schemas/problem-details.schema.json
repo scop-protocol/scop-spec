@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://w3id.org/scop/v1/schemas/problem-details.schema.json",
   "title": "SCOPProblemDetails",
-  "description": "RFC 9457 Problem Details error envelope (application/problem+json) returned on non-2xx SCOP HTTP responses.",
+  "description": "RFC 9457 Problem Details error envelope (application/problem+json) returned on non-2xx SCOP HTTP responses, including capability-bound renegotiate_uri recovery on 409 epoch_revoked.",
   "type": "object",
   "required": ["type", "title", "status", "error_code"],
   "additionalProperties": false,
@@ -17,6 +17,7 @@
         "https://w3id.org/scop/problems/webid-mismatch",
         "https://w3id.org/scop/problems/policy-denied",
         "https://w3id.org/scop/problems/empty-intersection",
+        "https://w3id.org/scop/problems/epoch-revoked",
         "https://w3id.org/scop/problems/unsupported-media-type",
         "https://w3id.org/scop/problems/rate-limited",
         "https://w3id.org/scop/problems/policy-unavailable"
@@ -29,7 +30,7 @@
     },
     "status": {
       "type": "integer",
-      "enum": [400, 401, 403, 415, 429, 503]
+      "enum": [400, 401, 403, 409, 415, 429, 503]
     },
     "error_code": {
       "type": "string",
@@ -40,6 +41,7 @@
         "webid_mismatch",
         "policy_denied",
         "empty_intersection",
+        "epoch_revoked",
         "unsupported_media_type",
         "rate_limited",
         "policy_unavailable"
@@ -52,6 +54,29 @@
     "instance": {
       "type": "string",
       "format": "uri"
+    },
+    "renegotiate_uri": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://[^?#]+$",
+      "description": "Queryless HTTPS re-handshake URI pinned to the Step 1 gatekeeper_uri origin; REQUIRED when error_code == 'epoch_revoked' and OPTIONAL on Step 3 401 session expiry."
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "error_code": { "const": "epoch_revoked" }
+        },
+        "required": ["error_code"]
+      },
+      "then": {
+        "required": ["renegotiate_uri"],
+        "properties": {
+          "status": { "const": 409 },
+          "type": { "const": "https://w3id.org/scop/problems/epoch-revoked" }
+        }
+      }
+    }
+  ]
 }

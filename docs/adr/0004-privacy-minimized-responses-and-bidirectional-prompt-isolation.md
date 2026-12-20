@@ -14,11 +14,11 @@ Because a Principal's Gatekeeper URI is publicly discoverable from their WebID, 
 
 ## Decision
 
-1. **Telemetry Redaction by Trust Tier:**
-   - When `matched_tier == "Unknown"`, Gatekeepers **MUST** omit `active_mode` and `device_context` from `SCOPAccessResponse` (enforced structurally in `schemas/access-response.schema.json`).
+1. **Telemetry & Hypermedia Redaction by Trust Tier:**
+   - When `matched_tier == "Unknown"`, Gatekeepers **MUST** omit `active_mode`, `device_context`, `renegotiate_uri`, and `guest_session_uri` from `SCOPAccessResponse` (enforced structurally in `schemas/access-response.schema.json`).
    - When `matched_tier == "Business"`, Gatekeepers **SHOULD** omit `device_context` unless explicitly permitted by Principal policy.
 2. **RFC 9457 Problem Details Error Envelope (`application/problem+json`):**
-   - All non-`2xx` HTTP responses from `POST /scop/access`, `POST /mcp`, and `DELETE /scop/guest-session` **MUST** return `application/problem+json` conforming to `schemas/problem-details.schema.json` using canonical `https://w3id.org/scop/problems/<slug>` problem types (`invalid-request`, `auth-required`, `use-dpop-nonce`, `webid-mismatch`, `policy-denied`, `empty-intersection`, `rate-limited`, `policy-unavailable`).
+   - All non-`2xx` HTTP responses from SCOP handshake, MCP, and guest-session teardown endpoints **MUST** return `application/problem+json` conforming to `schemas/problem-details.schema.json` using canonical `https://w3id.org/scop/problems/<slug>` problem types (`invalid-request`, `auth-required`, `use-dpop-nonce`, `webid-mismatch`, `policy-denied`, `empty-intersection`, `epoch-revoked`, `unsupported-media-type`, `rate-limited`, `policy-unavailable`).
    - Unauthenticated / `Unknown` requests **MUST** be subject to strict per-origin/per-IP rate limiting (`429 Too Many Requests` with `Retry-After`).
 3. **Bidirectional Agentic Prompt & Control-Character Isolation:**
    - Both `SCOPAccessRequest.intent` and `SCOPAccessResponse.endpoints[].constraints` **MUST** reject C0/C1 control characters (including `\r` and `\n`) and Unicode bidirectional formatting characters (`U+202A`..`U+202E`, `U+2066`..`U+2069`).

@@ -10,3 +10,4 @@ This directory records the foundational architectural, cryptographic, and privac
 | [ADR 0004](./0004-privacy-minimized-responses-and-bidirectional-prompt-isolation.md) | Privacy-Minimized Responses, RFC 9457 Error Model & Bidirectional Prompt Isolation | Accepted (`v1.0`) |
 | [ADR 0005](./0005-unlinkable-social-persona-projections-and-verified-inbound-routing.md) | Unlinkable Social Persona Projections & Cryptographically Verified Inbound Routing | Accepted (`v1.0`) |
 | [ADR 0006](./0006-server-enforced-ephemeral-guest-device-roaming.md) | Server-Enforced Ephemeral Guest Device Roaming & Remote Kill-Switch | Accepted (`v1.0`) |
+| [ADR 0007](./0007-capability-bound-hypermedia-and-epoch-recovery.md) | Capability-Bound Hypermedia, RFC 8288 Link Parity & Mid-Session Epoch Recovery | Accepted (`v1.0`) |

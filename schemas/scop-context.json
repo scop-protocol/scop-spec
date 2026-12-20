@@ -2,6 +2,7 @@
   "@context": {
     "@version": 1.1,
     "scop": "https://w3id.org/scop/ns#",
+    "scopRel": "https://w3id.org/scop/rel/",
     "solid": "http://www.w3.org/ns/solid/terms#",
     "as": "https://www.w3.org/ns/activitystreams#",
     "xsd": "http://www.w3.org/2001/XMLSchema#",
@@ -25,9 +26,52 @@
       "@id": "scop:principalWebId",
       "@type": "@id"
     },
+    "principal_webid": {
+      "@id": "scop:principalWebId",
+      "@type": "@id"
+    },
+    "caller_webid": {
+      "@id": "scop:callerWebId",
+      "@type": "@id"
+    },
+    "gatekeeper_uri": {
+      "@id": "scop:gatekeeperUri",
+      "@type": "@id"
+    },
+    "jwks_uri": {
+      "@id": "scop:jwksUri",
+      "@type": "@id"
+    },
+    "guest_device_auth_uri": {
+      "@id": "scop:guestDeviceAuthUri",
+      "@type": "@id"
+    },
+    "renegotiate_uri": {
+      "@id": "scop:renegotiateUri",
+      "@type": "@id"
+    },
+    "guest_session_uri": {
+      "@id": "scop:guestSessionUri",
+      "@type": "@id"
+    },
+    "uri": {
+      "@id": "scop:endpointUri",
+      "@type": "@id"
+    },
+    "authz_info_uri": {
+      "@id": "scop:authzInfoUri",
+      "@type": "@id"
+    },
+    "avatarUrl": {
+      "@id": "scop:avatarUrl",
+      "@type": "@id"
+    },
+    "instance": {
+      "@id": "scop:problemInstance",
+      "@type": "@id"
+    },
     "currentMode": {
-      "@id": "scop:currentMode",
-      "@type": "xsd:string"
+      "@id": "scop:currentMode"
     }
   }
 }
