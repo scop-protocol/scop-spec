@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://w3id.org/scop/v1/schemas/access-response.schema.json",
   "title": "SCOPAccessResponse",
-  "description": "Context-adapted, privacy-minimized capability response returned by the Gatekeeper after evaluating the five-stage three-way intersection.",
+  "description": "Context-adapted, privacy-minimized capability-bound hypermedia response returned by the Gatekeeper after evaluating the five-stage three-way intersection.",
   "type": "object",
   "required": ["status", "matched_tier", "endpoints"],
   "additionalProperties": false,
@@ -50,6 +50,18 @@
       "maximum": 3600,
       "description": "Session/token time-to-live in seconds; REQUIRED when status == 'granted_scoped'."
     },
+    "renegotiate_uri": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://[^?#]+$",
+      "description": "Queryless HTTPS re-handshake endpoint pinned to the verified gatekeeper_uri origin; REQUIRED when status == 'granted_scoped' and FORBIDDEN when matched_tier == 'Unknown'."
+    },
+    "guest_session_uri": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://[^?#]+$",
+      "description": "Opaque, queryless, path-bound HTTPS teardown URI pinned to the gatekeeper_uri origin for DELETE guest-session revocation; REQUIRED when device_trust == 'ephemeral_guest' and FORBIDDEN when matched_tier == 'Unknown'."
+    },
     "endpoints": {
       "type": "array",
       "minItems": 1,
@@ -68,6 +80,12 @@
             "type": "string",
             "format": "uri",
             "pattern": "^(https|wss|coaps)://"
+          },
+          "authz_info_uri": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^coaps://[^?#]+$",
+            "description": "Queryless coaps:// ACE-OAuth PoP token ingestion URI; REQUIRED when protocol == 'coap-v1'."
           },
           "session_token": {
             "type": "string",
@@ -90,6 +108,15 @@
             "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u202A-\\u202E\\u2066-\\u2069]+$",
             "description": "Single-line untrusted explanatory constraint string; Calling Entities MUST isolate from LLM system prompts."
           }
+        },
+        "if": {
+          "properties": {
+            "protocol": { "const": "coap-v1" }
+          },
+          "required": ["protocol"]
+        },
+        "then": {
+          "required": ["authz_info_uri"]
         }
       }
     }
@@ -103,7 +130,7 @@
         "required": ["status"]
       },
       "then": {
-        "required": ["expires_in"],
+        "required": ["expires_in", "renegotiate_uri"],
         "properties": {
           "endpoints": {
             "items": {
@@ -111,6 +138,23 @@
             }
           }
         }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "device_context": {
+            "type": "object",
+            "properties": {
+              "device_trust": { "const": "ephemeral_guest" }
+            },
+            "required": ["device_trust"]
+          }
+        },
+        "required": ["device_context"]
+      },
+      "then": {
+        "required": ["guest_session_uri"]
       }
     },
     {
@@ -124,7 +168,9 @@
         "not": {
           "anyOf": [
             { "required": ["active_mode"] },
-            { "required": ["device_context"] }
+            { "required": ["device_context"] },
+            { "required": ["renegotiate_uri"] },
+            { "required": ["guest_session_uri"] }
           ]
         }
       }

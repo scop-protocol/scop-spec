@@ -1,5 +1,5 @@
 {
-  "suite": "SCOP v1.0 Handshake, Safety & Privacy Conformance Vectors",
+  "suite": "SCOP v1.0 Handshake, Capability-Bound Hypermedia, Safety & Privacy Conformance Vectors",
   "version": "1.0.0",
   "policy_fixture": {
     "principalWebId": "https://sergio.example/profile/card#me",
@@ -42,7 +42,7 @@
   "vectors": [
     {
       "id": "VEC-01",
-      "description": "InnerCircle caller while vehicle is driving: physical safety interlock MUST suppress webrtc-video and grant webrtc-audio with DPoP-bound session_token.",
+      "description": "InnerCircle caller while vehicle is driving: physical safety interlock MUST suppress webrtc-video, grant webrtc-audio with DPoP-bound session_token, and emit same-origin renegotiate_uri + RFC 8288 Link header.",
       "auth_state": {
         "dpop_verified": true,
         "solid_oidc_issuer_verified": true,
@@ -62,6 +62,10 @@
         "supported_protocols": ["webrtc-video", "webrtc-audio"]
       },
       "expected_http_status": 200,
+      "expected_link_headers": [
+        "<https://w3id.org/scop/v1/schemas/scop-context.json>; rel=\"http://www.w3.org/ns/json-ld#context\"; type=\"application/ld+json\"",
+        "<https://gk.sergio.example/scop/access>; rel=\"https://w3id.org/scop/rel/renegotiate\""
+      ],
       "expected_response_schema": "access-response.schema.json",
       "expected_response": {
         "status": "granted_scoped",
@@ -74,6 +78,7 @@
         },
         "policy_epoch": 42,
         "expires_in": 300,
+        "renegotiate_uri": "https://gk.sergio.example/scop/access",
         "endpoints": [
           {
             "protocol": "webrtc-audio",
@@ -86,7 +91,7 @@
     },
     {
       "id": "VEC-02",
-      "description": "Anonymous caller during FocusWork: MUST resolve to Unknown restricted_fallback and MUST omit active_mode and device_context (anti-stalking invariant).",
+      "description": "Anonymous caller during FocusWork: MUST resolve to Unknown restricted_fallback and MUST omit active_mode, device_context, renegotiate_uri, and guest_session_uri (anti-stalking & hypermedia minimization invariant).",
       "auth_state": {
         "dpop_verified": false,
         "solid_oidc_issuer_verified": false,
@@ -148,7 +153,7 @@
     },
     {
       "id": "VEC-04",
-      "description": "Authenticated Business caller during EmergencyOnly mode: MUST reject all channels and tools with 403 policy_denied.",
+      "description": "Authenticated Business caller during EmergencyOnly mode: MUST terminally reject all channels and tools with 403 policy_denied (no renegotiate_uri).",
       "auth_state": {
         "dpop_verified": true,
         "solid_oidc_issuer_verified": true,
@@ -179,7 +184,7 @@
     },
     {
       "id": "VEC-05",
-      "description": "InnerCircle caller while Gatekeeper operates an ephemeral_guest session (suppressedTiers: ['InnerCircle']): MUST downgrade to Unknown restricted_fallback.",
+      "description": "InnerCircle caller while Gatekeeper operates an ephemeral_guest session (suppressedTiers: ['InnerCircle']): MUST downgrade to Unknown restricted_fallback with lifecycle *_uri fields redacted.",
       "auth_state": {
         "dpop_verified": true,
         "solid_oidc_issuer_verified": true,
@@ -238,6 +243,133 @@
         "status": 400,
         "error_code": "invalid_request",
         "detail": "Field 'intent' contains prohibited control or bidirectional formatting characters."
+      }
+    },
+    {
+      "id": "VEC-07",
+      "description": "Business caller during an ephemeral_guest session: MUST grant allowed messaging channel and emit both same-origin renegotiate_uri and opaque queryless guest_session_uri.",
+      "auth_state": {
+        "dpop_verified": true,
+        "solid_oidc_issuer_verified": true,
+        "authenticated_webid": "https://recruiter.example/profile/card#me",
+        "dpop_jkt": "NzbLsXh8uDCcd-6MNwXF4W_7noWXFZAfHkxZsRGC9Xs"
+      },
+      "host_state": {
+        "current_mode_override": "Available",
+        "device_type": "workstation",
+        "motion_state": "stationary",
+        "device_trust": "ephemeral_guest",
+        "installed_plugins": ["mcp-2026-07-28", "matrix-messaging", "sandboxed-intake-form"]
+      },
+      "request": {
+        "caller_webid": "https://recruiter.example/profile/card#me",
+        "intent": "conference_followup",
+        "supported_protocols": ["mcp-2026-07-28", "matrix-messaging"]
+      },
+      "expected_http_status": 200,
+      "expected_link_headers": [
+        "<https://w3id.org/scop/v1/schemas/scop-context.json>; rel=\"http://www.w3.org/ns/json-ld#context\"; type=\"application/ld+json\"",
+        "<https://gk.sergio.example/scop/access>; rel=\"https://w3id.org/scop/rel/renegotiate\"",
+        "<https://gk.sergio.example/scop/guest-sessions/gs_9b1deb4d>; rel=\"https://w3id.org/scop/rel/guest-session\""
+      ],
+      "expected_response_schema": "access-response.schema.json",
+      "expected_response": {
+        "status": "granted_scoped",
+        "matched_tier": "Business",
+        "active_mode": "Available",
+        "device_context": {
+          "device_type": "workstation",
+          "motion_state": "stationary",
+          "device_trust": "ephemeral_guest"
+        },
+        "policy_epoch": 51,
+        "expires_in": 120,
+        "renegotiate_uri": "https://gk.sergio.example/scop/access",
+        "guest_session_uri": "https://gk.sergio.example/scop/guest-sessions/gs_9b1deb4d",
+        "endpoints": [
+          {
+            "protocol": "matrix-messaging",
+            "uri": "https://gk.sergio.example/bridges/matrix",
+            "session_token": "eyJhbGciOiJFUzI1NiIsInR5cCI6InNjb3Atc2Vzc2lvbStqd3QiLCJraWQiOiJnay0yMDI2LTEyIn0.eyJpc3MiOiJodHRwczovL2drLnNlcmdpby5leGFtcGxlIiwic3ViIjoiaHR0cHM6Ly9yZWNydWl0ZXIuZXhhbXBsZS9wcm9maWxlL2NhcmQjbWUifQ.sig"
+          }
+        ]
+      }
+    },
+    {
+      "id": "VEC-08",
+      "description": "InnerCircle IoT coap-v1 negotiation: granted coap-v1 endpoint MUST include explicit queryless coaps:// authz_info_uri instead of assuming /authz-info.",
+      "auth_state": {
+        "dpop_verified": true,
+        "solid_oidc_issuer_verified": true,
+        "authenticated_webid": "https://alice.example/profile/card#me",
+        "dpop_jkt": "0ZcOCORZNYy-DWpqq30jZyJGHTN0d2HglBV3uiguA4I"
+      },
+      "host_state": {
+        "current_mode_override": "Available",
+        "device_type": "home_hub",
+        "motion_state": "stationary",
+        "device_trust": "owner",
+        "installed_plugins": ["coap-v1"]
+      },
+      "request": {
+        "caller_webid": "https://alice.example/profile/card#me",
+        "intent": "thermostat_telemetry",
+        "supported_protocols": ["coap-v1"]
+      },
+      "expected_http_status": 200,
+      "expected_response_schema": "access-response.schema.json",
+      "expected_response": {
+        "status": "granted_scoped",
+        "matched_tier": "InnerCircle",
+        "active_mode": "Available",
+        "device_context": {
+          "device_type": "home_hub",
+          "motion_state": "stationary",
+          "device_trust": "owner"
+        },
+        "policy_epoch": 12,
+        "expires_in": 300,
+        "renegotiate_uri": "https://gk.sergio.example/scop/access",
+        "endpoints": [
+          {
+            "protocol": "coap-v1",
+            "uri": "coaps://iot.sergio.example:5684/sensors/hvac",
+            "authz_info_uri": "coaps://iot.sergio.example:5684/ace/token",
+            "session_token": "eyJhbGciOiJFUzI1NiIsInR5cCI6InNjb3Atc2Vzc2lvbStqd3QiLCJraWQiOiJnay0yMDI2LTEyIn0.eyJpc3MiOiJodHRwczovL2drLnNlcmdpby5leGFtcGxlIiwic3ViIjoiaHR0cHM6Ly9hbGljZS5leGFtcGxlL3Byb2ZpbGUvY2FyZCNtZSJ9.sig"
+          }
+        ]
+      }
+    },
+    {
+      "id": "VEC-09",
+      "description": "Step 3 execution request presenting a SCOPSessionJWT from a superseded policy_epoch (e.g., vehicle shifted parked -> driving): MUST return 409 epoch_revoked with same-origin renegotiate_uri and Link header.",
+      "auth_state": {
+        "dpop_verified": true,
+        "solid_oidc_issuer_verified": true,
+        "authenticated_webid": "https://alice.example/profile/card#me",
+        "dpop_jkt": "0ZcOCORZNYy-DWpqq30jZyJGHTN0d2HglBV3uiguA4I",
+        "token_policy_epoch": 41,
+        "server_policy_epoch": 42
+      },
+      "host_state": {
+        "current_mode_override": "Available",
+        "device_type": "vehicle",
+        "motion_state": "driving",
+        "device_trust": "owner",
+        "installed_plugins": ["webrtc-audio", "mcp-2026-07-28"]
+      },
+      "expected_http_status": 409,
+      "expected_link_headers": [
+        "<https://gk.sergio.example/scop/access>; rel=\"https://w3id.org/scop/rel/renegotiate\""
+      ],
+      "expected_response_schema": "problem-details.schema.json",
+      "expected_response": {
+        "type": "https://w3id.org/scop/problems/epoch-revoked",
+        "title": "Session Policy Epoch Superseded by Context Transition",
+        "status": 409,
+        "error_code": "epoch_revoked",
+        "detail": "Active policy_epoch advanced due to a device safety or mode change; renegotiate capabilities.",
+        "renegotiate_uri": "https://gk.sergio.example/scop/access"
       }
     }
   ]

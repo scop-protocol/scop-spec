@@ -22,8 +22,20 @@
     "gatekeeper_uri": {
       "type": "string",
       "format": "uri",
-      "pattern": "^https://",
-      "description": "HTTPS endpoint for POST /scop/access capability negotiation."
+      "pattern": "^https://[^?#]+$",
+      "description": "Queryless, fragmentless HTTPS capability-negotiation endpoint for POST handshake requests."
+    },
+    "jwks_uri": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://[^?#]+$",
+      "description": "Optional queryless HTTPS JWKS endpoint publishing Gatekeeper public keys for verifying SCOPSessionJWTs."
+    },
+    "guest_device_auth_uri": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://[^?#]+$",
+      "description": "Optional queryless HTTPS RFC 8628 + dpop_jkt device-authorization endpoint for bootstrapping ephemeral guest roaming."
     },
     "supported_auth": {
       "type": "array",
