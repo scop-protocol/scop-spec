@@ -32,7 +32,7 @@ The key words **MUST**, **MUST NOT**, **REQUIRED**, **SHALL**, **SHALL NOT**, **
 
 ## 2. Wire Endpoints, Capability-Bound Hypermedia & Cryptographic Handshake
 
-All SCOP HTTP discovery, handshake, MCP, guest-teardown, and WebRTC signaling endpoints **MUST** be served over `https://` (TLS 1.3 **RECOMMENDED**; TLS `< 1.2` **MUST NOT** be used). CoAP endpoints **MUST** use `coaps://` (DTLS 1.3 or OSCORE RFC 8613).
+All SCOP HTTP discovery, handshake, MCP, guest-teardown, and WebRTC signaling endpoints **MUST** be served over `https://` using TLS 1.3 or later (TLS `< 1.3` **MUST NOT** be used), and deployments **SHOULD** enable hybrid post-quantum key exchange (e.g., ML-KEM–based groups) when available (Section 6.2). CoAP endpoints **MUST** use `coaps://` over DTLS 1.3+ or OSCORE (RFC 8613).
 
 ### 2.0 Capability-Bound Hypermedia & Transport Rules
 
@@ -88,8 +88,9 @@ Implementations **MUST NOT** depend on any centralized directory server, broker,
 3. **Mandatory Discovery Verification:**
    When parsing a `SCOPDiscoveryDocument` (`schemas/discovery.schema.json`), the Calling Entity **MUST** verify that:
    - `principal_webid` is byte-identical (after RFC 3986 URI normalization) to the target Principal WebID;
-   - `gatekeeper_uri` (and, if present, `jwks_uri` and `guest_device_auth_uri`) is a queryless, fragmentless `https://` URI; and
-   - `supported_auth` includes `"solid-oidc-dpop"`.
+   - `gatekeeper_uri` (and, if present, `jwks_uri` and `guest_device_auth_uri`) is a queryless, fragmentless `https://` URI;
+   - `supported_auth` includes `"solid-oidc-dpop"`; and
+   - if `supported_algs` is present, the Calling Entity selects a mutually supported IANA JOSE/COSE registered asymmetric signature algorithm from `supported_algs` (Section 6.2).
    Any mismatch **MUST** immediately abort the handshake with a client security error. Gatekeepers **SHOULD** emit `ETag`, `Cache-Control: public, max-age=300`, and RFC 8288 `Link` headers on discovery responses.
 
 **Discovery Response (`200 OK`, `application/json`, `SCOPDiscoveryDocument`):**
@@ -100,9 +101,11 @@ Implementations **MUST NOT** depend on any centralized directory server, broker,
   "gatekeeper_uri": "https://gk.sergio.example/scop/access",
   "jwks_uri": "https://gk.sergio.example/scop/keys",
   "guest_device_auth_uri": "https://gk.sergio.example/scop/guest-device-auth",
-  "supported_auth": ["solid-oidc-dpop"]
+  "supported_auth": ["solid-oidc-dpop"],
+  "supported_algs": ["ML-DSA-65", "ML-DSA-87"]
 }
 ```
+*(The `supported_algs` entries shown above are illustrative IANA JOSE/COSE algorithm identifiers; SCOP does not mandate a fixed curve or signature scheme—see Section 6.2.)*
 
 ---
 
@@ -119,7 +122,7 @@ The Calling Entity sends a `POST` request to the discovered `gatekeeper_uri` (or
 
 Gatekeepers in **all** deployment environments (production, staging, and local development—using local test IdPs rather than bypass flags; see [ADR 0002](./docs/adr/0002-end-to-end-dpop-sender-constrained-sessions.md)) **MUST** enforce:
 
-1. **Authenticated Flow (`Authorization` or `DPoP` present):** Execute full Solid-OIDC + RFC 9449 DPoP verification (Section 6.1). If verification fails, return `401 Unauthorized` with `WWW-Authenticate: DPoP algs="ES256 ES384 EdDSA"` (and `DPoP-Nonce` if required). If `request.caller_webid` is present and differs from the verified `webid` claim, return `403 Forbidden` (`webid_mismatch`).
+1. **Authenticated Flow (`Authorization` or `DPoP` present):** Execute full Solid-OIDC + RFC 9449 DPoP verification (Section 6.1). If verification fails, return `401 Unauthorized` with `WWW-Authenticate: DPoP algs="<space-delimited IANA JOSE alg identifiers>"` reflecting the Gatekeeper's `supported_algs` policy (and `DPoP-Nonce` if required). If `request.caller_webid` is present and differs from the verified `webid` claim, return `403 Forbidden` (`webid_mismatch`).
 2. **Spoofed Identity Rejection (`Authorization` omitted and `caller_webid` present):** Return `401 Unauthorized` (`auth_required`). Gatekeepers **MUST NEVER** trust an unauthenticated `caller_webid` string.
 3. **Anonymous Public Flow (`Authorization`, `DPoP`, and `caller_webid` all omitted):** Classify the caller under `matched_tier = "Unknown"` without cryptographic sender binding, subject to per-IP rate limiting.
 
@@ -155,7 +158,7 @@ Gatekeepers in **all** deployment environments (production, staging, and local d
     {
       "protocol": "webrtc-audio",
       "uri": "https://gk.sergio.example/rtc/audio",
-      "session_token": "eyJhbGciOiJFUzI1NiIsInR5cCI6InNjb3Atc2Vzc2lvbStqd3QiLCJraWQiOiJnay0yMDI2LTEyIn0.eyJpc3MiOiJodHRwczovL2drLnNlcmdpby5leGFtcGxlIiwic3ViIjoiaHR0cHM6Ly9hbGljZS5leGFtcGxlL3Byb2ZpbGUvY2FyZCNtZSJ9.sig",
+      "session_token": "<DPOP_BOUND_SCOP_SESSION_JWT>",
       "constraints": "Video suppressed by automotive motion safety interlock."
     }
   ]
@@ -185,7 +188,7 @@ All non-`2xx` responses from SCOP HTTP endpoints **MUST** use `Content-Type: app
 | HTTP Status | `error_code` | Problem `type` URI | Trigger Condition & Hypermedia Recovery |
 | :---: | :--- | :--- | :--- |
 | `400` | `invalid_request` | `https://w3id.org/scop/problems/invalid-request` | Malformed JSON, schema violation, or forbidden control/Bidi characters in `intent`. |
-| `401` | `auth_required` | `https://w3id.org/scop/problems/auth-required` | Missing/expired/invalid OIDC or `SCOPSessionJWT` token, invalid `DPoP` proof, missing `solid:oidcIssuer` back-link, or `caller_webid` sent without `Authorization`. **MUST** include `WWW-Authenticate: DPoP algs="ES256 ES384 EdDSA"`. Step 3 token expiry responses **MAY** include same-origin `renegotiate_uri` + `Link`. |
+| `401` | `auth_required` | `https://w3id.org/scop/problems/auth-required` | Missing/expired/invalid OIDC or `SCOPSessionJWT` token, invalid `DPoP` proof, missing `solid:oidcIssuer` back-link, or `caller_webid` sent without `Authorization`. **MUST** include `WWW-Authenticate: DPoP` advertising accepted IANA JOSE asymmetric `algs`. Step 3 token expiry responses **MAY** include same-origin `renegotiate_uri` + `Link`. |
 | `401` | `use_dpop_nonce` | `https://w3id.org/scop/problems/use-dpop-nonce` | Gatekeeper requires a fresh server-issued nonce; response **MUST** include `DPoP-Nonce: <nonce>` and `WWW-Authenticate: DPoP error="use_dpop_nonce"`. |
 | `403` | `webid_mismatch` | `https://w3id.org/scop/problems/webid-mismatch` | `request.caller_webid` does not match the authenticated Solid-OIDC `webid` claim (terminal; do not retry). |
 | `403` | `policy_denied` | `https://w3id.org/scop/problems/policy-denied` | Policy terminally denies access (e.g., `EmergencyOnly` mode for `Business`/`Unknown`). Clients **MUST NOT** automatically retry. |
@@ -215,7 +218,7 @@ Every `session_token` issued in `SCOPAccessResponse.endpoints[]` **MUST** be a D
 
 - **JOSE Header:**
   - `typ`: **MUST** equal `"scop-session+jwt"`.
-  - `alg`: **MUST** be an asymmetric signature algorithm in `["ES256", "ES384", "EdDSA"]`. Symmetric algorithms (`HS256`) and `"none"` **MUST NOT** be accepted.
+  - `alg`: **MUST** be a mutually supported asymmetric signature algorithm registered in the IANA JOSE Algorithms registry (matching the Gatekeeper's `supported_algs` policy, including classical, hybrid, or NIST-standardized post-quantum signature schemes; see Section 6.2). Unauthenticated (`"none"`) and symmetric MAC algorithms **MUST NOT** be accepted.
   - `kid`: Key identifier matching the Gatekeeper's verification keyset (published at the `jwks_uri` advertised in `SCOPDiscoveryDocument` and `Link: <...>; rel="https://w3id.org/scop/rel/jwks"` for isolated microservice/delegated verifiers) to support zero-downtime key rotation without hardcoded JWKS paths.
 - **JWT Payload Claims (`SCOPSessionJWTClaims`):**
 
@@ -242,7 +245,7 @@ Every `session_token` issued in `SCOPAccessResponse.endpoints[]` **MUST** be a D
   1. `header.typ != "scop-session+jwt"` or signature verification fails (`401 auth_required`);
   2. `aud` is not byte-identical to the receiving endpoint's canonical URI (`403 policy_denied`, preventing cross-endpoint replay between `/rtc/audio`, `/rtc/video`, and `/mcp`);
   3. `scop_protocol` does not match the endpoint's protocol handler (`403 policy_denied`);
-  4. `cnf.jkt` does not match `BASE64URL(SHA256(JCS(dpop_proof.header.jwk)))` on the accompanying `DPoP` header (`401 auth_required`);
+  4. `cnf.jkt` does not match `BASE64URL(HASH(JCS(dpop_proof.header.jwk)))` computed with a collision-resistant hash of at least 256-bit strength (SHA-256 baseline per RFC 7638, or stronger negotiated digest; Section 6.2) on the accompanying `DPoP` header (`401 auth_required`);
   5. `now >= exp` or `now < nbf - 5` (`401 auth_required`, optionally supplying `renegotiate_uri`);
   6. `jti` or `cnf.jkt` has been explicitly revoked (`401 auth_required`); or
   7. `policy_epoch` is older than the Gatekeeper's active safety/mode epoch (`409 epoch_revoked` with `renegotiate_uri` and `Link: <renegotiate_uri>; rel="https://w3id.org/scop/rel/renegotiate"`, unless the new mode terminally blocks the caller, in which case `403 policy_denied` **MAY** be returned directly).
@@ -254,17 +257,17 @@ Every `session_token` issued in `SCOPAccessResponse.endpoints[]` **MUST** be a D
 Plain RFC 6750 `Authorization: Bearer` tokens and HTTP `3xx` redirects **MUST NOT** be used on negotiated SCOP execution endpoints.
 
 1. **Model Context Protocol (`mcp-2026-07-28` — `POST <endpoints[i].uri>`):**
-   - **Headers:** `Authorization: DPoP <session_token>`, `DPoP: <dpop_proof_jwt>` (with `htm: "POST"`, `htu: "<endpoints[i].uri>"`, `ath: BASE64URL(SHA256(<session_token>))`), and `MCP-Protocol-Version: 2026-07-28`.
+   - **Headers:** `Authorization: DPoP <session_token>`, `DPoP: <dpop_proof_jwt>` (with `htm: "POST"`, `htu: "<endpoints[i].uri>"`, `ath: BASE64URL(HASH(<session_token>))` using SHA-256 or stronger `>= 256`-bit collision-resistant digest per Section 6.2), and `MCP-Protocol-Version: 2026-07-28`.
    - **`tools/list`:** The server **MUST** filter returned tool definitions strictly to `claims["permitted_tools"]`.
    - **`tools/call`:** If `params.name` is absent from `claims["permitted_tools"]` (or violates an active `schedulingWindow` with `enforcementScope` in `["calendar_slots", "both"]`), the server **MUST** reject the call with JSON-RPC error `-32003` (`HTTP 403 Forbidden`) prior to executing tool logic.
    - **Mid-Session Epoch Recovery:** On receiving `HTTP 409 Conflict` (`epoch_revoked`), an MCP client **MUST** verify `renegotiate_uri` shares the Step 1 `gatekeeper_uri` origin (and matches the `Link` header), execute at most one re-handshake, and resume with the refreshed `session_token` and filtered `permitted_tools`.
 
 2. **Real-Time Audio & Video (`webrtc-audio`, `webrtc-video` — `POST <endpoints[i].uri>`):**
    - **Signaling Profile:** HTTP SDP negotiation **SHOULD** conform to WebRTC-HTTP Ingestion/Egress (RFC 9725 WHIP/WHEP) over HTTPS at `endpoints[i].uri`, authenticated with `Authorization: DPoP <session_token>` and `DPoP: <dpop_proof_jwt>`. ICE/TURN credentials returned in `Link: <turn:...>; rel="ice-server"` headers **MUST** have TTL `<= expires_in`, and WHIP/WHEP `201 Created` (`application/sdp`) or `409 Conflict` responses **SHOULD** carry `Link: <renegotiate_uri>; rel="https://w3id.org/scop/rel/renegotiate"`.
-   - **Media Security & Continuous Safety Interlock:** Media streams **MUST** use DTLS-SRTP. If host telemetry transitions to an unsafe motion state (`parked -> driving`) or `currentMode` switches to `EmergencyOnly` mid-call, the Gatekeeper **MUST** immediately terminate inbound/outbound video RTP tracks (or trigger SDP renegotiation removing `m=video`) within `1` second and increment `policy_epoch`.
+   - **Media Security & Continuous Safety Interlock:** Media streams **MUST** use DTLS-SRTP (DTLS 1.3+ **RECOMMENDED**). If host telemetry transitions to an unsafe motion state (`parked -> driving`) or `currentMode` switches to `EmergencyOnly` mid-call, the Gatekeeper **MUST** immediately terminate inbound/outbound video RTP tracks (or trigger SDP renegotiation removing `m=video`) within `1` second and increment `policy_epoch`.
 
 3. **Constrained IoT / M2M (`coap-v1` — `endpoints[i].uri` & `endpoints[i].authz_info_uri`):**
-   - **Transport & Capability-Bound ACE-OAuth PoP:** Endpoints **MUST** use `coaps://` over DTLS 1.3 (or OSCORE RFC 8613) following ACE-OAuth (RFC 9200). Rather than hardcoding `/authz-info`, the Calling Entity **MUST** `POST` the `session_token` to the explicit queryless `coaps://` `endpoints[i].authz_info_uri` returned in `SCOPAccessResponse`, establishing a PoP-bound DTLS/OSCORE security context bound to `cnf.jkt` before invoking `endpoints[i].uri`. Cleartext `coap://` **MUST NOT** carry SCOP tokens.
+   - **Transport & Capability-Bound ACE-OAuth PoP:** Endpoints **MUST** use `coaps://` over DTLS 1.3+ (or OSCORE RFC 8613) following ACE-OAuth (RFC 9200) with IANA COSE-registered asymmetric algorithms. Rather than hardcoding `/authz-info`, the Calling Entity **MUST** `POST` the `session_token` to the explicit queryless `coaps://` `endpoints[i].authz_info_uri` returned in `SCOPAccessResponse`, establishing a PoP-bound DTLS/OSCORE security context bound to `cnf.jkt` before invoking `endpoints[i].uri`. Cleartext `coap://` **MUST NOT** carry SCOP tokens.
 
 4. **Sandboxed Intake Fallback (`sandboxed-intake-form`):**
    - Unauthenticated or `Unknown` fallback endpoint at `endpoints[i].uri` accepting rate-limited, CSRF/origin-protected asynchronous contact submissions without granting direct Pod, MCP, or real-time media access.
@@ -414,13 +417,13 @@ Enables a Principal to participate in external social networks or login adapters
 
 When a Principal accesses messaging or social projections from borrowed hardware, SCOP enforces a strict cryptographic boundary between the **Borrowed Guest Client** (untrusted host) and the Principal's **Trusted Gatekeeper / Authorization Server** ([ADR 0006](./docs/adr/0006-server-enforced-ephemeral-guest-device-roaming.md), [ADR 0007](./docs/adr/0007-capability-bound-hypermedia-and-epoch-recovery.md)):
 
-1. **WebID Entry & Non-Extractable Volatile Key Generation:**
-   On the Borrowed Guest Client, the Principal enters only their WebID. The client performs Step 1 discovery (obtaining `gatekeeper_uri` and `guest_device_auth_uri`, or falling back to `device_authorization_endpoint` in the Principal's `solid:oidcIssuer` metadata) and generates an ephemeral EC P-256 keypair (`ephemeral_dpop_jwk`) strictly in volatile RAM:
-   - Browser/WebView clients **MUST** generate keys via WebCrypto `SubtleCrypto.generateKey` with `extractable: false`, **MUST NOT** store `CryptoKey` handles or tokens in `IndexedDB`, `localStorage`, `sessionStorage`, or cookies, and **MUST** disable Back/Forward cache (`bfcache`).
-   - Native clients **MUST** pin secret pages in RAM (`mlock` / `VirtualLock`), mark pages excluded from core dumps (`madvise(MADV_DONTDUMP)` / `prctl(PR_SET_DUMPABLE, 0)`), and never write session state to disk.
+1. **WebID Entry & Volatile-Memory Key Generation:**
+   On the Borrowed Guest Client, the Principal enters only their WebID. The client performs Step 1 discovery (obtaining `gatekeeper_uri`, optional `supported_algs`, and `guest_device_auth_uri`, or falling back to `device_authorization_endpoint` in the Principal's `solid:oidcIssuer` metadata) and generates an ephemeral asymmetric keypair (`ephemeral_dpop_jwk`) matching a mutually supported IANA JOSE signature algorithm (Section 6.2) strictly in volatile memory:
+   - The private key **MUST** reside exclusively in volatile memory (configured as non-exportable where the host environment supports key-isolation semantics) and **MUST NOT** be written to non-volatile storage, persistent client stores, cookies, navigation caches, or crash-dump artifacts.
+   - All client-side session buffers **MUST** remain isolated from persistent disk caching for the lifetime of the guest session.
 
 2. **Proximity- & DPoP-Bound Cross-Device Authorization:**
-   - The Borrowed Guest Client initiates an OAuth 2.0 Device Authorization Grant (RFC 8628) at `guest_device_auth_uri` (or `device_authorization_endpoint`), binding `dpop_jkt = BASE64URL(SHA256(JCS(ephemeral_dpop_jwk)))` on the initial device authorization request (RFC 9449 §10).
+   - The Borrowed Guest Client initiates an OAuth 2.0 Device Authorization Grant (RFC 8628) at `guest_device_auth_uri` (or `device_authorization_endpoint`), binding `dpop_jkt = BASE64URL(HASH(JCS(ephemeral_dpop_jwk)))` (using SHA-256 or stronger `>= 256`-bit collision-resistant digest per Section 6.2) on the initial device authorization request (RFC 9449 §10).
    - To defeat remote QR phishing and session fixation, approval on the Principal's primary Passkey authenticator **MUST** enforce physical proximity or visual channel binding: either FIDO2/WebAuthn hybrid BLE proximity verification or entry/confirmation of a dynamic 6-digit Short Authentication String (SAS) rendered locally by the Borrowed Guest Client. Blind one-tap `verification_uri_complete` auto-approval **MUST NOT** be permitted.
    - Upon approval, the Trusted Gatekeeper mints a unique, queryless, fragmentless opaque HTTPS `guest_session_uri` (e.g., `https://gk.sergio.example/scop/guest-sessions/gs_9b1deb4d`) pinned to the `gatekeeper_uri` origin and delivers it **both** to the Principal's primary authenticator (for one-tap remote revocation) **and** inside `SCOPAccessResponse` (`guest_session_uri` + `Link: <guest_session_uri>; rel="https://w3id.org/scop/rel/guest-session"`) to the Borrowed Guest Client.
    - Issued guest tokens carry `"device_trust": "ephemeral_guest"` with rolling lifetimes `<= 120` seconds, renewable at `renegotiate_uri` only up to the hard ceiling `guestDevicePolicy.maxSessionTtlSeconds` (`30..3600` seconds) from initial grant.
@@ -434,7 +437,7 @@ When a Principal accesses messaging or social projections from borrowed hardware
 4. **Local & Remote Zero-Trace Teardown (`DELETE <guest_session_uri>`):**
    - **Capability-Bound Endpoint:** `DELETE <guest_session_uri>` hosted on the **Trusted Gatekeeper** (using the exact opaque path-bound URI returned at session establishment, with zero client path or query-string construction so `dpop.payload.htu === guest_session_uri`).
    - **Authentication:** Accepts **either** (a) a DPoP-authenticated request signed by the Borrowed Guest Client's `ephemeral_dpop_jwk` **or** (b) an owner-authenticated Solid-OIDC + DPoP request from the Principal's primary authenticator (providing an instant remote kill-switch if the borrowed device loses connectivity, freezes, or is physically lost).
-   - **Server & Client Effects:** The Trusted Gatekeeper **MUST** immediately revoke the guest session (`jkt` revocation + `policy_epoch` increment) and return `204 No Content` with `Cache-Control: no-store` and `Clear-Site-Data: "cache", "cookies", "storage", "executionContexts"`. Upon receiving teardown, TTL expiry, screen lock, or window hide/unload, the Borrowed Guest Client **MUST** drop/zeroize volatile key handles, hydrated projections, and session clipboard entries.
+   - **Server & Client Effects:** The Trusted Gatekeeper **MUST** immediately revoke the guest session (`jkt` revocation + `policy_epoch` increment) and return `204 No Content` with `Cache-Control: no-store` and `Clear-Site-Data: "cache", "cookies", "storage", "executionContexts"`. Upon receiving teardown, `maxSessionTtlSeconds` TTL expiry, screen lock, or session termination, the Borrowed Guest Client **MUST** immediately discard and zeroize the volatile keypair, hydrated projections, and session clipboard entries.
 
 ---
 
@@ -445,22 +448,31 @@ When a Principal accesses messaging or social projections from borrowed hardware
 Gatekeepers verifying `POST <gatekeeper_uri>` / `POST <renegotiate_uri>` (and execution or teardown endpoints verifying Step 3 `SCOPSessionJWT` or `DELETE <guest_session_uri>` requests) **MUST** perform all eight checks:
 
 1. **Header Syntax & Type Separation:** Confirm `Authorization` uses scheme `DPoP` (not `Bearer`); verify `dpop.header.typ == "dpop+jwt"` and token `header.typ` matches expected type (`"at+jwt"`, `"JWT"`/`"id_token"` on Step 2; `"scop-session+jwt"` on Step 3) to prevent token type-confusion attacks.
-2. **Asymmetric Algorithm Allowlist:** Verify both token and DPoP proof `alg` belong to `["ES256", "ES384", "EdDSA"]`; reject `"none"` and all symmetric MACs (`HS*`).
+2. **Negotiated Asymmetric Algorithm Policy:** Verify both token and DPoP proof `alg` headers specify IANA-registered asymmetric digital signature identifiers permitted by the Gatekeeper's policy (and advertised in `supported_algs` when present; Section 6.2); unconditionally reject `"none"` and all symmetric MAC algorithms.
 3. **WebID-to-Issuer Delegation (`solid:oidcIssuer`):** On Step 2, extract `webid` and `iss` from the Solid-OIDC token, dereference `webid` over HTTPS, and confirm the WebID RDF graph contains `<webid> <http://www.w3.org/ns/solid/terms#oidcIssuer> <iss>` before validating the token signature against `iss`'s OIDC discovery JWKS.
 4. **Token Claims (`exp`, `nbf`, `aud`):** Verify token validity window (`5s` max clock skew on `nbf`/`exp`) and confirm `aud` includes `"solid"` or the canonical `gatekeeper_uri` on Step 2 (and equals the exact `endpoints[i].uri` on Step 3).
-5. **Proof-of-Possession Key Binding (`cnf.jkt`):** Compute the RFC 7638 SHA-256 thumbprint of `dpop.header.jwk` (verifying `jwk` contains no private key parameters) and confirm byte-equality with `token.cnf.jkt`.
-6. **HTTP Target & Token Hash Binding (`htm`, `htu`, `ath`):** Verify `dpop.payload.htm` matches the HTTP method (`"POST"` / `"DELETE"`), `dpop.payload.htu` matches the exact scheme+authority+path of the target capability URI (`gatekeeper_uri`, `renegotiate_uri`, `endpoints[i].uri`, or `guest_session_uri`), and `dpop.payload.ath === BASE64URL(SHA256(ascii(token)))`.
+5. **Proof-of-Possession Key Binding (`cnf.jkt`):** Compute the RFC 7638 JWK thumbprint of `dpop.header.jwk` using a collision-resistant hash of at least 256-bit strength (SHA-256 baseline or stronger negotiated digest; verifying `jwk` contains no private key parameters) and confirm byte-equality with `token.cnf.jkt`.
+6. **HTTP Target & Token Hash Binding (`htm`, `htu`, `ath`):** Verify `dpop.payload.htm` matches the HTTP method (`"POST"` / `"DELETE"`), `dpop.payload.htu` matches the exact scheme+authority+path of the target capability URI (`gatekeeper_uri`, `renegotiate_uri`, `endpoints[i].uri`, or `guest_session_uri`), and `dpop.payload.ath === BASE64URL(HASH(ascii(token)))` using a hash function with at least 256-bit collision resistance (SHA-256 or stronger; Section 6.2).
 7. **Bounded Clock Skew & Replay Cache (`iat`, `jti`, `DPoP-Nonce`):** Reject DPoP proofs where `|now - dpop.payload.iat| > 60` seconds. Record `(cnf.jkt, dpop.payload.jti)` in an atomic single-use replay cache with TTL `>= 120` seconds, rejecting duplicates with `401 Unauthorized`. Gatekeepers under high load **MAY** require `DPoP-Nonce` (RFC 9449 §8).
 8. **Body Claim & Hypermedia Origin Consistency:** If `request.caller_webid` is supplied in Step 2, verify exact string equality with the authenticated `webid` claim (`403 webid_mismatch` on discrepancy). Clients **MUST** reject `3xx` redirects on authenticated calls, verify `Link` header parity against JSON `*_uri` fields, and verify `renegotiate_uri` / `guest_session_uri` match the verified Step 1 `gatekeeper_uri` origin.
 
-### 6.2 Physical Safety Precedence
+### 6.2 Cryptographic Agility & Post-Quantum Readiness
+
+SCOP is strictly language-, runtime-, and cryptographic-library-agnostic. Implementations **MUST** satisfy four cryptographic agility and post-quantum readiness requirements:
+
+1. **IANA JOSE/COSE Algorithm Negotiation:** Implementations **MUST** negotiate and validate asymmetric signature and proof-of-possession algorithms via registered IANA JOSE (`JSON Web Signature and Encryption Algorithms`) and IANA COSE (`COSE Algorithms`, for `coap-v1` / ACE-OAuth) identifiers—advertised through optional `SCOPDiscoveryDocument.supported_algs` and `WWW-Authenticate: DPoP algs=...` parameters—rather than hardcoding any single elliptic curve or signature primitive. This ensures deployments can seamlessly adopt NIST-standardized post-quantum signature schemes (e.g., ML-DSA, SLH-DSA) or hybrid classical/post-quantum composite algorithms without breaking the SCOP wire protocol.
+2. **Minimum 256-Bit Collision-Resistant Digest Strength:** Proof-of-possession token digests (such as `ath`) and public-key thumbprints (`cnf.jkt`, `dpop_jkt`) **MUST** use a collision-resistant cryptographic hash function providing at least **256-bit collision resistance** (SHA-256 or stronger IANA-registered hash algorithms). Digests offering less than 256-bit collision resistance **MUST NOT** be accepted.
+3. **TLS 1.3+ & Hybrid Post-Quantum Key Exchange:** All SCOP HTTP/WebSocket endpoints **MUST** use **TLS 1.3 or later** (and `coaps://` endpoints **MUST** use **DTLS 1.3 or later**, or OSCORE with `>= 128`-bit post-quantum-equivalent symmetric strength), rejecting earlier protocol versions. Deployments **SHOULD** enable hybrid post-quantum key exchange groups (e.g., ML-KEM–based hybrid groups) when available to defend capability negotiations and persona projections against harvest-now, decrypt-later adversaries.
+4. **Volatile-Only Ephemeral Guest Session Keys:** In Ephemeral Guest Device Roaming (Section 5), the Borrowed Guest Client **MUST** generate and hold the ephemeral session keypair (`ephemeral_dpop_jwk`) strictly in volatile memory without persisting private key material to non-volatile storage, and **MUST** discard and zeroize the keypair immediately upon session termination (`DELETE <guest_session_uri>`), screen lock, or `maxSessionTtlSeconds` TTL expiry.
+
+### 6.3 Physical Safety Precedence
 
 Physical device safety interlocks **MUST** execute after tier and mode evaluation and **MUST** override all caller permissions, including `InnerCircle`. Safety transitions (`parked -> driving`) **MUST** revoke or downgrade live media sessions within `1` second and advance `policy_epoch` so subsequent stale-epoch tool/signaling requests receive `409 epoch_revoked` with `renegotiate_uri`.
 
-### 6.3 Bidirectional Prompt-Injection & UI/Log Spoofing Isolation
+### 6.4 Bidirectional Prompt-Injection & UI/Log Spoofing Isolation
 
 Peer-supplied text fields—including `SCOPAccessRequest.intent`, `SCOPAccessResponse.endpoints[].constraints`, MCP tool descriptions, and social `projectedIdentity` fields—**MUST** be stripped of or rejected when containing ASCII/Unicode control characters (`U+0000..U+001F`, `U+007F..U+009F`) or Unicode bidirectional overrides (`U+202A..U+202E`, `U+2066..U+2069`). Both Gatekeepers and Calling Entities **MUST** treat peer strings strictly as untrusted data: `intent` **MUST NOT** influence tier resolution, ACP policy, or tool grants, and peer strings **MUST NOT** be interpolated unescaped into privileged LLM system prompts.
 
-### 6.4 Borrowed-Hardware Residual Threat Boundary
+### 6.5 Borrowed-Hardware Residual Threat Boundary
 
 Client-side volatile memory zeroization cannot defend against a physically modified kiosk equipped with a hardware video grabber, DMA tap, or compromised OS kernel swap dumper. Principals and implementations **MUST** therefore rely on **server-side** `guestDevicePolicy.suppressedTiers`, `allowedSocialProjections`, and bounded `maxSessionTtlSeconds` to ensure high-sensitivity vaults (`InnerCircle`) never enter the borrowed host's memory space.
