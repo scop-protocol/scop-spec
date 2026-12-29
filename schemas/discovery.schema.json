@@ -46,6 +46,18 @@
         "enum": ["solid-oidc-dpop"]
       },
       "description": "Cryptographic sender-constrained authentication schemes accepted by the Gatekeeper."
+    },
+    "supported_algs": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]*$"
+      },
+      "description": "Optional list of IANA JOSE/COSE registered asymmetric signature algorithm identifiers (including classical, hybrid, or post-quantum schemes) accepted by the Gatekeeper."
     }
   }
 }
