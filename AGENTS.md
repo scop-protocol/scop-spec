@@ -1,7 +1,7 @@
 # AGENTS.md — SCOP Specification & Implementation Conformance Guide
 
 ## 1. Purpose
-This repository (`sblabreu/scop-spec`) is the **single source of truth** for the **SCOP v1.0** (*Sovereign Capability & Session Handshake Protocol*) wire protocol, Solid Pod schemas, conformance vectors, and cryptographic invariants. Any AI agent or developer working in this repository—or in downstream implementation repositories (`scop-gateway-server`, `scop-client-gateway`, `scop-adapters`)—**MUST** adhere to the rules below.
+This repository (`scop-protocol/scop-spec`) is the **single source of truth** for the **SCOP v1.0** (*Sovereign Capability & Session Handshake Protocol*) wire protocol, Solid Pod schemas, conformance vectors, and cryptographic invariants. Any AI agent or developer working in this repository—or in downstream implementation repositories (`scop-gateway-server`, `scop-client-gateway`, `scop-adapters`)—**MUST** adhere to the rules below.
 
 ---
 
