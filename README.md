@@ -7,7 +7,11 @@
 1. **Direct Self-Sovereign Discovery:** Zero central directories or intermediary lookup tokens. Gatekeeper endpoints resolve directly from the Principal's HTTPS WebID RDF graph (`scop:gatekeeper`) with multi-tenant-safe fallback to `GET /.well-known/scop`.
 2. **User-Controlled Solid Pod Sovereignty:** Trust tiers, availability modes, IANA timezone schedules, guest device overlays, and unlinkable social persona projections reside inside the Principal's **W3C Solid Pod** under user-controlled Access Control Policies (ACP/WAC).
 3. **Five-Stage Capability Intersection & Continuous Safety Precedence:** Every session evaluates:
-   $$\text{Effective Endpoints} = \text{Pod Policy (Who/When)} \cap \text{Device Hardware \& Safety Interlocks (Where)} \cap \text{Caller Protocols (How)}$$
+
+   $$
+   \text{Effective Endpoints} = \text{Pod Policy (Who/When)} \cap \text{Device Hardware and Safety Interlocks (Where)} \cap \text{Caller Protocols (How)}
+   $$
+
    Physical safety guards (such as suppressing and mid-call terminating video when a vehicle is in motion) deterministically override all caller trust tiers, while privacy redaction prevents unauthenticated presence stalking.
 4. **End-to-End Cryptographic Proof-of-Possession:** Every authenticated handshake (`POST <gatekeeper_uri>`) and negotiated execution channel (`POST <endpoints[i].uri>`, WHIP/WHEP WebRTC signaling, ACE-OAuth CoAP) enforces W3C Solid-OIDC (`solid:oidcIssuer` back-link verification) and RFC 9449 DPoP (`SCOPSessionJWT`, `typ: "scop-session+jwt"`).
 5. **Capability-Bound Hypermedia & Seamless Epoch Recovery:** Flat, queryless, schema-validated `*_uri` properties (`renegotiate_uri`, `guest_session_uri`, `authz_info_uri`, `jwks_uri`) mapped as `@id` in `scop-context.json` and paired with RFC 8288 `Link` headers eliminate client URI string concatenation, prevent `3xx` DPoP redirect leaks, and enable sub-second `409 epoch_revoked` re-negotiation when safety or availability states change mid-session.

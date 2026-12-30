@@ -278,7 +278,7 @@ Plain RFC 6750 `Authorization: Bearer` tokens and HTTP `3xx` redirects **MUST NO
 
 Gatekeepers **MUST** compute negotiated capabilities via the following five-stage pipeline ([ADR 0003](./docs/adr/0003-deterministic-three-way-intersection-and-safety-interlocks.md)):
 
-$$\text{EffectiveEndpoints} = F_{\text{caller}}\!\left(F_{\text{safety}}\!\left(F_{\text{guest}}\!\left(F_{\text{mode}}\!\left(F_{\text{tier}}(\text{Caller}, \text{Policy})\right)\right)\right)\right)$$
+$$\text{EffectiveEndpoints} = F_{\text{caller}}\left(F_{\text{safety}}\left(F_{\text{guest}}\left(F_{\text{mode}}\left(F_{\text{tier}}(\text{Caller}, \text{Policy})\right)\right)\right)\right)$$
 
 ### 3.1 Five-Stage Evaluation Order
 
