@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="24" viewBox="0 0 192 24" role="img" aria-label="Vocab: w3id.org/scop/ns#">
+  <clipPath id="clip">
+    <rect width="192" height="24" rx="5" />
+  </clipPath>
+  <g clip-path="url(#clip)">
+    <rect width="54" height="24" fill="#0B0F19" />
+    <rect x="54" width="138" height="24" fill="#111827" />
+  </g>
+  <line x1="54" y1="1" x2="54" y2="23" stroke="#94A3B8" stroke-opacity="0.22" stroke-width="1" />
+  <rect x="0.5" y="0.5" width="191" height="23" rx="4.5" fill="none" stroke="#94A3B8" stroke-opacity="0.32" />
+  <g font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" text-anchor="middle">
+    <text x="27" y="15.5" fill="#94A3B8" font-weight="600">VOCAB</text>
+    <text x="123" y="15.5" fill="#67E8F9" font-weight="600">w3id.org/scop/ns#</text>
+  </g>
+</svg>

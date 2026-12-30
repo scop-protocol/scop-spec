@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="88" height="88" role="img" aria-label="SCOP — Hexagonal shield intersecting three capability rings">
+  <defs>
+    <linearGradient id="shield-fill" x1="12" y1="6" x2="52" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#141D2F" />
+      <stop offset="100%" stop-color="#0B0F19" />
+    </linearGradient>
+    <linearGradient id="shield-stroke" x1="10" y1="6" x2="54" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#22D3EE" />
+      <stop offset="52%" stop-color="#10B981" />
+      <stop offset="100%" stop-color="#F59E0B" />
+    </linearGradient>
+  </defs>
+
+  <!-- Outer hexagonal shield -->
+  <polygon
+    points="32,4 56,18 56,46 32,60 8,46 8,18"
+    fill="url(#shield-fill)"
+    stroke="url(#shield-stroke)"
+    stroke-width="2.75"
+    stroke-linejoin="round"
+  />
+
+  <!-- Inner subtle structural hex -->
+  <polygon
+    points="32,9.5 51,20.5 51,43.5 32,54.5 13,43.5 13,20.5"
+    fill="none"
+    stroke="#1E293B"
+    stroke-width="1"
+    stroke-linejoin="round"
+  />
+
+  <!-- Three intersecting capability rings (Pod Policy, Device Safety, Caller Protocols) -->
+  <circle cx="32" cy="25.5" r="10.5" fill="#22D3EE" fill-opacity="0.1" stroke="#22D3EE" stroke-width="2.25" />
+  <circle cx="25.8" cy="36.5" r="10.5" fill="#F59E0B" fill-opacity="0.1" stroke="#F59E0B" stroke-width="2.25" />
+  <circle cx="38.2" cy="36.5" r="10.5" fill="#10B981" fill-opacity="0.1" stroke="#10B981" stroke-width="2.25" />
+
+  <!-- Central deterministic intersection core -->
+  <circle cx="32" cy="32.8" r="2.85" fill="#F8FAFC" />
+</svg>
