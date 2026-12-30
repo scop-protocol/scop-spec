@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="234" height="24" viewBox="0 0 234 24" role="img" aria-label="License: OWFa 1.0 &amp; Apache-2.0">
+  <clipPath id="clip">
+    <rect width="234" height="24" rx="5" />
+  </clipPath>
+  <g clip-path="url(#clip)">
+    <rect width="68" height="24" fill="#0B0F19" />
+    <rect x="68" width="166" height="24" fill="#231B0D" />
+  </g>
+  <line x1="68" y1="1" x2="68" y2="23" stroke="#F59E0B" stroke-opacity="0.28" stroke-width="1" />
+  <rect x="0.5" y="0.5" width="233" height="23" rx="4.5" fill="none" stroke="#F59E0B" stroke-opacity="0.4" />
+  <g font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Monaco, Consolas, 'Liberation Mono', monospace" font-size="11" text-anchor="middle">
+    <text x="34" y="15.5" fill="#94A3B8" font-weight="600">LICENSE</text>
+    <text x="151" y="15.5" fill="#FBBF24" font-weight="600">OWFa 1.0 · Apache-2.0</text>
+  </g>
+</svg>
