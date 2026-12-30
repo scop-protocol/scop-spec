@@ -4,9 +4,8 @@ message: "If you reference or build upon SCOP in academic publications, standard
 type: standard
 version: "1.0.0"
 date-released: "2026-12-14"
-url: "https://github.com/sblabreu/scop-spec"
-repository-code: "https://github.com/sblabreu/scop-spec"
-license: Apache-2.0
+url: "https://scop-protocol.github.io/"
+repository-code: "https://github.com/scop-protocol/scop-spec"
 keywords:
   - decentralized-identity
   - solid-pod

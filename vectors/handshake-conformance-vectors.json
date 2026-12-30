@@ -317,6 +317,10 @@
         "supported_protocols": ["coap-v1"]
       },
       "expected_http_status": 200,
+      "expected_link_headers": [
+        "<https://w3id.org/scop/v1/schemas/scop-context.json>; rel=\"http://www.w3.org/ns/json-ld#context\"; type=\"application/ld+json\"",
+        "<https://gk.sergio.example/scop/access>; rel=\"https://w3id.org/scop/rel/renegotiate\""
+      ],
       "expected_response_schema": "access-response.schema.json",
       "expected_response": {
         "status": "granted_scoped",

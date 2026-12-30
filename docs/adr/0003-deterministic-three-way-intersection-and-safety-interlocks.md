@@ -15,9 +15,9 @@ SCOP's core authorization invariant computes effective capabilities as the inter
 
 ## Decision
 
-1. **Five-Stage Deterministic Evaluation Pipeline:** Gatekeepers **MUST** evaluate every `POST /scop/access` request in strict order:
+1. **Five-Stage Deterministic Evaluation Pipeline:** Gatekeepers **MUST** evaluate every `POST <gatekeeper_uri>` (or `POST <renegotiate_uri>`) request in strict order:
    1. **Tier Resolution:** Match authenticated `webid` with strict first-match precedence `InnerCircle > Business > Unknown`. If operating under `device_trust == "ephemeral_guest"` and the matched tier is listed in `guestDevicePolicy.suppressedTiers`, downgrade the effective tier to `Unknown`.
-   2. **Mode Filtering (`currentMode` + optional `modeOverrides`):** Apply normative mode restrictions (`FocusWork` suppresses `webrtc-*` for `Business`/`Unknown`; `EmergencyOnly` denies all channels/tools for `Business`/`Unknown` and suppresses `webrtc-video` for `InnerCircle`), intersected with any explicit `modeOverrides[currentMode]` in `/profile/gatekeeper.json`.
+   2. **Mode Filtering (`currentMode` + optional `modeOverrides`):** Apply normative mode restrictions (`FocusWork` and `Traveling` suppress `webrtc-*` for `Business`/`Unknown`; `EmergencyOnly` denies all channels/tools for `Business`/`Unknown` and suppresses `webrtc-video` for `InnerCircle`), intersected with any explicit `modeOverrides[currentMode]` in `/profile/gatekeeper.json`.
    3. **Guest Overlay (`ephemeral_guest`):** Intersect channels against the normative protocol-category map (`mcp_tools`, `transport`, `messaging`, `social_bridge`, `intake`) permitted by `guestDevicePolicy.permittedCategories` and `allowedSocialProjections`.
    4. **Hardware & Fail-Closed Physical Safety Guard:** Intersect with active local plugins and apply non-bypassable safety interlocks. Any automotive or high-velocity driving context where `motion_state` is `"driving"`, `"moving"`, or `"unknown"` (conflicting or stale `> 5s` sensor telemetry) **MUST** suppress `webrtc-video` regardless of tier.
    5. **Caller Protocol Intersection:** Intersect remaining channels with `request.supported_protocols`. If empty (`∅`), check whether `Unknown` fallback (`sandboxed-intake-form`) is permitted and supported; otherwise reject with `403 Forbidden` (`application/problem+json`).

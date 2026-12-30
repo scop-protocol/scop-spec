@@ -50,8 +50,8 @@
       "properties": {
         "jkt": {
           "type": "string",
-          "pattern": "^[A-Za-z0-9_-]{43}$",
-          "description": "RFC 7638 base64url-encoded SHA-256 JWK thumbprint of the caller's DPoP public key."
+          "pattern": "^[A-Za-z0-9_-]{43,128}$",
+          "description": "Base64url-encoded JWK thumbprint (>= 256-bit collision-resistant digest; SHA-256 baseline per RFC 7638 or stronger negotiated hash) of the caller's DPoP public key."
         }
       }
     },
