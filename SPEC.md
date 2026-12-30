@@ -4,7 +4,7 @@
 **Namespace IRI:** `https://w3id.org/scop/ns#` (`scop:`)  
 **Link Relation Base IRI:** `https://w3id.org/scop/rel/`  
 **Schema Base URI:** `https://w3id.org/scop/v1/schemas/`  
-**Repository:** `https://github.com/sblabreu/scop-spec`
+**Repository:** `https://github.com/scop-protocol/scop-spec`
 
 ---
 
@@ -293,7 +293,7 @@ $$\text{EffectiveEndpoints} = F_{\text{caller}}\!\left(F_{\text{safety}}\!\left(
    | :--- | :--- | :--- | :--- |
    | `Available` | All configured `allowedChannels` & `allowedTools` | All configured `allowedChannels` & `allowedTools` (subject to `schedulingWindow`) | Configured `allowedChannels` (e.g., `sandboxed-intake-form`) |
    | `FocusWork` | All configured `allowedChannels` & `allowedTools` | Suppress `webrtc-video` & `webrtc-audio`; async `mcp-*` & messaging permitted | Configured `allowedChannels` (`sandboxed-intake-form` only) |
-   | `Traveling` | All configured channels intersected with live mobile/automotive safety guards | Suppress `webrtc-video`; async `mcp-*` & messaging permitted | Configured `allowedChannels` (`sandboxed-intake-form` only) |
+   | `Traveling` | All configured channels intersected with live mobile/automotive safety guards | Suppress `webrtc-video` & `webrtc-audio`; async `mcp-*` & messaging permitted | Configured `allowedChannels` (`sandboxed-intake-form` only) |
    | `EmergencyOnly` | Suppress `webrtc-video`; permit `webrtc-audio`, messaging, & emergency/read-only tools | **Deny all channels & tools** (`403 policy_denied`) | **Deny all channels & tools** (`403 policy_denied`) |
 
 3. **Stage 3 — Guest Category & Projection Overlay ($F_{\text{guest}}$):**
@@ -354,7 +354,7 @@ Stored in the Principal's Solid Pod under strict owner-only write ACP/WAC (`sche
     },
     "Business": {
       "members": ["https://recruiter.example/profile/card#me"],
-      "allowedChannels": ["mcp-2026-07-28", "matrix-messaging"],
+      "allowedChannels": ["mcp-2026-07-28", "matrix-messaging", "webrtc-audio"],
       "allowedTools": ["read_free_busy", "propose_meeting"],
       "schedulingWindow": {
         "timezone": "Europe/Lisbon",
@@ -374,7 +374,7 @@ Stored in the Principal's Solid Pod under strict owner-only write ACP/WAC (`sche
   "guestDevicePolicy": {
     "maxSessionTtlSeconds": 900,
     "allowPersistentStorage": false,
-    "permittedCategories": ["social_bridge", "messaging"],
+    "permittedCategories": ["social_bridge", "messaging", "intake"],
     "suppressedTiers": ["InnerCircle"],
     "allowedSocialProjections": ["activitypub-bridge", "matrix-messaging"]
   }

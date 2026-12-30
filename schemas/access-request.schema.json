@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://w3id.org/scop/v1/schemas/access-request.schema.json",
   "title": "SCOPAccessRequest",
-  "description": "Capability and session handshake request sent by a Calling Entity to POST /scop/access.",
+  "description": "Capability and session handshake request sent by a Calling Entity to POST <gatekeeper_uri> (or POST <renegotiate_uri>).",
   "type": "object",
   "required": ["intent", "supported_protocols"],
   "additionalProperties": false,

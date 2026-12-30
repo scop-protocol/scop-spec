@@ -17,11 +17,11 @@ Without a normative RDF vocabulary namespace, deterministic resolution precedenc
 
 ## Decision
 
-1. **Canonical SCOP RDF Namespace:** We define the SCOP vocabulary namespace IRI as `https://w3id.org/scop/ns#` (conventional prefix `scop:`), backed by a machine-readable JSON-LD context (`schemas/scop-context.jsonld`).
+1. **Canonical SCOP RDF Namespace:** We define the SCOP vocabulary namespace IRI as `https://w3id.org/scop/ns#` (conventional prefix `scop:`), backed by a machine-readable JSON-LD context (`schemas/scop-context.json`).
 2. **Primary Discovery via WebID RDF (`scop:gatekeeper`):** Calling Entities **MUST** first dereference the Principal's HTTPS WebID profile document (`text/turtle` or `application/ld+json`) and resolve `<principal_webid> scop:gatekeeper ?target`. Because the WebID document sits inside the Principal's own Solid container ACL/ACP boundary, it is authoritative on both single-tenant and multi-tenant hosts.
 3. **Constrained Fallback (`GET /.well-known/scop`):** Only when the WebID RDF document does not declare a `scop:gatekeeper` triple **MAY** a Calling Entity query `GET /.well-known/scop` on the WebID's HTTPS origin (optionally passing `?webid=<percent_encoded_webid>` for multi-tenant hosts that delegate discovery dynamically).
 4. **Mandatory Identity & Transport Verification:**
-   - All WebIDs, discovery endpoints, and `gatekeeper_uri` values **MUST** use `https://` (TLS 1.3 recommended).
+   - All WebIDs, discovery endpoints, and `gatekeeper_uri` values **MUST** use `https://` (TLS 1.3 or later required).
    - When consuming a `SCOPDiscoveryDocument` (`schemas/discovery.schema.json`), the Calling Entity **MUST** verify that `principal_webid` is byte-identical (RFC 3986 normalized) to the intended Principal WebID. Any mismatch **MUST** immediately abort discovery as a security violation.
    - Implementations **MUST NOT** introduce any centralized directory server or opaque third-party lookup token.
 
