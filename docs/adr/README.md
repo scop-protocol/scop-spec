@@ -1,6 +1,6 @@
 # SCOP Architecture Decision Records (ADRs)
 
-This directory records the foundational architectural, cryptographic, and privacy design decisions governing **SCOP v1.0** (*Sovereign Capability & Session Handshake Protocol*).
+This directory records the foundational architectural, cryptographic, extensibility, and privacy design decisions governing **SCOP v1.0–v1.1** (*Sovereign Capability & Session Handshake Protocol*).
 
 | ADR | Title | Status |
 | :--- | :--- | :---: |
@@ -11,3 +11,4 @@ This directory records the foundational architectural, cryptographic, and privac
 | [ADR 0005](./0005-unlinkable-social-persona-projections-and-verified-inbound-routing.md) | Unlinkable Social Persona Projections & Cryptographically Verified Inbound Routing | Accepted (`v1.0`) |
 | [ADR 0006](./0006-server-enforced-ephemeral-guest-device-roaming.md) | Server-Enforced Ephemeral Guest Device Roaming & Remote Kill-Switch | Accepted (`v1.0`) |
 | [ADR 0007](./0007-capability-bound-hypermedia-and-epoch-recovery.md) | Capability-Bound Hypermedia, RFC 8288 Link Parity & Mid-Session Epoch Recovery | Accepted (`v1.0`) |
+| [ADR 0008](./0008-extensible-protocol-profiles-and-deployment-topologies.md) | Extensible Protocol Profiles, Wire-Interoperable IoT Bindings & Reference Deployment Topologies | Accepted (`v1.1`) |

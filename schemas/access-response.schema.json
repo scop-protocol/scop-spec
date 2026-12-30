@@ -79,13 +79,17 @@
           "uri": {
             "type": "string",
             "format": "uri",
-            "pattern": "^(https|wss|coaps)://"
+            "pattern": "^[a-z][a-z0-9+.-]*://",
+            "not": {
+              "pattern": "^(http|ws|coap|mqtt|ftp|telnet)://"
+            },
+            "description": "Encrypted execution endpoint URI (e.g., https://, wss://, coaps://, mqtts://); cleartext transport schemes MUST NOT be used."
           },
           "authz_info_uri": {
             "type": "string",
             "format": "uri",
             "pattern": "^coaps://[^?#]+$",
-            "description": "Queryless coaps:// ACE-OAuth PoP token ingestion URI; REQUIRED when protocol == 'coap-v1'."
+            "description": "Queryless coaps:// ACE-OAuth PoP token ingestion URI; REQUIRED whenever endpoints[i].uri uses the coaps:// scheme."
           },
           "session_token": {
             "type": "string",
@@ -98,8 +102,10 @@
             "items": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 128
-            }
+              "maxLength": 128,
+              "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u202A-\\u202E\\u2066-\\u2069]+$"
+            },
+            "description": "Per-endpoint partitioned capability allowlist (e.g., MCP tool names, MQTT pub/sub topic capabilities, or Matter cluster actions) authorized exclusively for this endpoint's plugin."
           },
           "constraints": {
             "type": "string",
@@ -111,9 +117,9 @@
         },
         "if": {
           "properties": {
-            "protocol": { "const": "coap-v1" }
+            "uri": { "pattern": "^coaps://" }
           },
-          "required": ["protocol"]
+          "required": ["uri"]
         },
         "then": {
           "required": ["authz_info_uri"]

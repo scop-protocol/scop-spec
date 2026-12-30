@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://w3id.org/scop/v1/schemas/discovery.schema.json",
   "title": "SCOPDiscoveryDocument",
-  "description": "Self-sovereign SCOP v1.0 discovery document served via WebID RDF dereferencing or at GET /.well-known/scop.",
+  "description": "Self-sovereign SCOP v1.1 discovery document served via WebID RDF dereferencing or at GET /.well-known/scop.",
   "type": "object",
   "required": ["principal_webid", "gatekeeper_uri", "supported_auth"],
   "additionalProperties": false,
@@ -10,7 +10,7 @@
     "protocol_version": {
       "type": "string",
       "pattern": "^1\\.[0-9]+$",
-      "default": "1.0",
+      "default": "1.1",
       "description": "SCOP major.minor wire protocol version supported by the Gatekeeper."
     },
     "principal_webid": {

@@ -1,6 +1,6 @@
-# SCOP v1.0 — Sovereign Capability & Session Handshake Protocol Specification
+# SCOP v1.1 — Sovereign Capability & Session Handshake Protocol Specification
 
-**Status:** Standard (`v1.0.0`)  
+**Status:** Standard (`v1.1.0`)  
 **Namespace IRI:** `https://w3id.org/scop/ns#` (`scop:`)  
 **Link Relation Base IRI:** `https://w3id.org/scop/rel/`  
 **Schema Base URI:** `https://w3id.org/scop/v1/schemas/`  
@@ -24,29 +24,79 @@ The key words **MUST**, **MUST NOT**, **REQUIRED**, **SHALL**, **SHALL NOT**, **
 ### 1.2 System Actors
 
 - **Principal:** The person, vehicle, home hub, or M2M node being contacted. A Principal owns a persistent HTTPS **WebID** (e.g., `https://sergio.example/profile/card#me`) and a **W3C Solid Pod** storing policy and persona projection documents under user-controlled Access Control Policies (ACP/WAC).
-- **Trusted Gatekeeper Node:** A Principal-controlled device-resident or self-hosted runtime that fetches the Principal's Pod policy, discovers local hardware and social plugins, evaluates live device telemetry, authenticates callers via W3C Solid-OIDC + RFC 9449 DPoP, enforces physical safety interlocks, and issues DPoP-bound scoped session tokens and capability-bound lifecycle URIs.
-- **Calling Entity:** Any AI agent, client application, M2M peer, or federated bridge initiating contact or requesting scoped tool or media execution.
-- **Borrowed Guest Client:** An untrusted or borrowed host (kiosk, hotel workstation, borrowed tablet) running an ephemeral zero-trace client session authenticated via cross-device approval against the Principal's Trusted Gatekeeper (`device_trust: "ephemeral_guest"`).
+- **Trusted Gatekeeper Node:** A Principal-controlled device-resident or self-hosted runtime that fetches the Principal's Pod policy, discovers active hardware, IoT, and social plugins, evaluates live device telemetry, authenticates callers via W3C Solid-OIDC + RFC 9449 DPoP, enforces physical safety interlocks, and issues sender-constrained, per-endpoint scoped session tokens (`SCOPSessionJWT`) and capability-bound lifecycle URIs.
+- **Plugins & Hardware Telemetry Adapters:** Modular execution and sensor runtimes co-located with or delegated by the Trusted Gatekeeper—such as stateless MCP tool servers, WebRTC WHIP/WHEP media engines, MQTT v5 brokers, Matter 1.4 CASE Controllers, CoAP ACE bridges, isolated social-persona containers, and automotive CAN-bus/VHAL/`CarHardwareManager` motion sensors.
+- **Calling Entity:** Any AI agent, client application, IoT/M2M peer, or federated bridge initiating contact or requesting scoped tool, actuation, or media execution.
+- **Peripheral / Borrowed Guest Surface:** Either (a) a trusted local display/audio projection peripheral tethered to an owner runtime (such as a vehicle's **Android Auto** head-unit tethered to the Principal's smartphone, holding zero Pod or DPoP keys) or (b) an untrusted borrowed host (kiosk, hotel workstation, friend's tablet, or unpaired rental-car infotainment screen) running an ephemeral zero-trace client session authenticated via cross-device approval against the Principal's Trusted Gatekeeper (`device_trust: "ephemeral_guest"`).
+
+### 1.3 Component Residency, Multi-Device WebID Coordination & Reference Topologies
+
+Because SCOP decouples **identity and policy storage** (Solid Pod) from **runtime capability evaluation** (Trusted Gatekeeper) and **protocol/sensor execution** (Plugins), deployments adapt cleanly to mobile CGNAT, local Thread/Wi-Fi smart-home fabrics, cloud agents, and untrusted borrowed hardware ([ADR 0008](./docs/adr/0008-extensible-protocol-profiles-and-deployment-topologies.md)):
+
+1. **Passive Solid Pod vs. Active Gatekeeper:** A Principal's **W3C Solid Pod** is passive policy and persona storage (`/profile/gatekeeper.json`, `/profile/projections/*.json`) governed by Solid ACP/WAC. It **NEVER** needs to run inside a vehicle dashboard or constrained IoT sensor, and Gatekeepers survive temporary WAN/cellular dead-zones by caching `/profile/gatekeeper.json` via `ETag` / `If-None-Match` within `maxOfflinePolicyStalenessSeconds` (Section 3.3).
+2. **Coordinating Multiple Devices Under One WebID vs. Per-Entity WebIDs:**
+   - **Single Human WebID with Delegated Edge Workers (Multi-Device Front-Door):** A human Principal with one WebID (`https://sergio.example/profile/card#me`) typically points `scop:gatekeeper` to an **Always-On Front-Door Trusted Gatekeeper** (on a personal cloud container or home server, e.g., `https://gk.sergio.example/scop/access`). Paired edge workers—such as the Principal's smartphone plugged into **Android Auto** or a LAN **Smart Home Hub**—maintain authenticated outbound connections pushing signed live telemetry (`motion_state`, `policy_epoch`) and plugin availability, allowing the Front-Door Gatekeeper to issue **delegated `aud`-pinned `endpoints[].uri` targets** (`https://car.sergio.example/rtc/audio`, `mqtts://home.sergio.example:8883/home/telemetry`, `https://gk.sergio.example/mcp`) per Section 2.0.4.
+   - **Dedicated Per-Device / Entity WebIDs:** Autonomous vehicles, smart-home hubs, or industrial M2M nodes acting as independent Principals **MAY** publish dedicated entity WebIDs (e.g., `https://home.sergio.example/profile/card#hub`) whose `scop:gatekeeper` points directly to the edge node's HTTPS Gatekeeper endpoint (exposed directly or via a personal outbound tunnel).
+
+```mermaid
+flowchart LR
+    subgraph PodZone["1. Remote Solid Pod (Cloud or Home NAS)"]
+        Pod["WebID RDF (scop:gatekeeper)<br/>/profile/gatekeeper.json (ETag Cached)<br/>/profile/projections/*.json"]
+    end
+
+    subgraph GKZone["2. Trusted Gatekeeper Boundary (Phone Tunnel OR Always-On Front-Door)"]
+        GK["Trusted Gatekeeper Node<br/>5-Stage Intersection · DPoP Verifier · SCOPSessionJWT Signer"]
+    end
+
+    subgraph PluginZone["3. Paired Edge Plugins & Sensors"]
+        AutoP["Paired Android Auto Phone<br/>CarHardwareManager Speed/Gear + WebRTC Audio/Video"]
+        HomeP["Smart Home Hub<br/>Matter 1.4 CASE Controller + MQTT v5 Broker"]
+        CloudP["Cloud Workers<br/>Stateless MCP + Isolated Social Bridges"]
+    end
+
+    subgraph SurfaceZone["4. Local Peripheral or Borrowed Surface"]
+        AAHU["Android Auto Car Head-Unit<br/>(USB/Wi-Fi Display & Mic · Zero Keys)"]
+        Guest["Borrowed Kiosk / Rental Car Screen<br/>(RAM-Only ephemeral_dpop_jwk · Zero Vaults)"]
+    end
+
+    Pod <-->|"HTTPS ETag Sync"| GK
+    GK <--> AutoP
+    GK <--> HomeP
+    GK <--> CloudP
+    AutoP <-->|"Audio + Speed/Gear"| AAHU
+    Guest <-->|"ephemeral_guest DPoP"| GK
+```
+
+#### Reference Deployment Topologies & Three-Way Automotive Matrix
+
+| Topology & Use Case | W3C Solid Pod Residency | Trusted Gatekeeper Residency | Plugins & Hardware Sensors Residency | Local Display / Host Surface Role |
+| :--- | :--- | :--- | :--- | :--- |
+| **A1. Android Auto — Paired Owner Phone (Outbound Tunnel)** | Remote Solid Pod provider or Home NAS (`ETag`-cached on phone for highway tunnels) | **Principal's Paired Smartphone** (`device_trust: "owner"`, reachable via personal outbound QUIC/WireGuard HTTPS ingress relay) | **On the Smartphone:** Android `CarHardwareManager` (`CarInfo` gear/speed -> `motion_state`), `webrtc-audio`/`video` engine, voice-safe `mcp-*` | **Car Head-Unit** is strictly a USB/Wi-Fi projection screen, mic, and speaker peripheral—holds **zero** Solid Pod tokens, policy files, or DPoP keys. |
+| **A2. Android Auto — Split Front-Door + Paired Phone Worker** | Remote Solid Pod provider or Home NAS | **Always-On Cloud or Home Gatekeeper** (`gk.sergio.example`) aggregating signed live telemetry from the paired phone | **Paired Smartphone** runs the `CarHardwareManager` telemetry agent (`<= 5s` signed heartbeats) and delegated `aud`-pinned WebRTC audio worker | **Fail-Closed CGNAT/Tunnel Rule:** If the phone's signed telemetry heartbeat age exceeds `5` seconds (e.g., cellular drop), the Gatekeeper **MUST** evaluate `motion_state: "unknown"` (suppressing `webrtc-video`). |
+| **A3. Owned Native Android Automotive OS (AAOS Vehicle)** | Remote Solid Pod provider or Home NAS (`ETag`-cached on vehicle compute module) | **Enrolled Vehicle Compute Node** (`device_type: "vehicle", device_trust: "owner"`) or paired Front-Door Gatekeeper | **In-Vehicle OS:** Direct AAOS VHAL (`PERF_VEHICLE_SPEED`, `GEAR_SELECTION`) safety plugin + hardware-keystore WebRTC/MCP adapters | Native dashboard renders vehicle-resident audio/MCP sessions; hardware interlock cuts `webrtc-video` `< 1s` on `parked -> driving`. |
+| **B. Smart Home Edge Hub (Matter & MQTT)** | Self-hosted on Home NAS / Edge Server or remote Pod | **LAN Home Hub / Thread Border Router** (e.g., Raspberry Pi / Home Server) | **On Home Hub:** `matter-1.4` CASE Controller plugin, `mqtt-v5` (`SCOP-DPOP-1`, `mqtts://`) broker, `coap-v1` ACE bridge | Matter fabric Node Operational Certificate (NOC) private keys never leave the Home Hub; callers receive per-plugin `permitted_tools` tokens. |
+| **C. Always-On Cloud Agent & Unlinkable Socials** | Dedicated Solid Pod origin (`sergio.example`) | **24/7 Self-Hosted VPS / Cloud Container** (`gk.sergio.example`) | **Isolated Containers on VPS:** `mcp-2026-07-28` IANA scheduler, `activitypub-bridge` & `matrix-messaging` (single projection JSON only), `sandboxed-intake-form` | External AI bots and federated servers interact strictly with `aud`-pinned endpoints without discovering private devices or raw Pod storage. |
+| **D. Borrowed Kiosk, Tablet, or Unpaired Rental Car (`ephemeral_guest`)** | Remote Solid Pod (zero Pod read/write tokens issued to guest host) | **Remains Remote** on Principal's Personal Cloud or Home Gatekeeper (enforcing `guestDevicePolicy` **server-side**) | **Remains Remote** on Gatekeeper host (`InnerCircle` vaults, `mcp-*`, `mqtt-*`, `matter-*`, and `"unclassified"` custom protocols stripped server-side) | **Borrowed Screen / Rental Infotainment** runs zero Gatekeeper/plugins; holds only a volatile RAM `ephemeral_dpop_jwk` (Passkey BLE/6-digit SAS approved) wiped on `DELETE <guest_session_uri>`. |
 
 ---
 
 ## 2. Wire Endpoints, Capability-Bound Hypermedia & Cryptographic Handshake
 
-All SCOP HTTP discovery, handshake, MCP, guest-teardown, and WebRTC signaling endpoints **MUST** be served over `https://` using TLS 1.3 or later (TLS `< 1.3` **MUST NOT** be used), and deployments **SHOULD** enable hybrid post-quantum key exchange (e.g., ML-KEM–based groups) when available (Section 6.2). CoAP endpoints **MUST** use `coaps://` over DTLS 1.3+ or OSCORE (RFC 8613).
+All SCOP HTTP/WebSocket discovery, handshake, MCP, guest-teardown, Matter HTTP/WS controller, and WebRTC signaling endpoints **MUST** be served over `https://` or `wss://` using TLS 1.3 or later (TLS `< 1.3` **MUST NOT** be used), and deployments **SHOULD** enable hybrid post-quantum key exchange (e.g., ML-KEM–based groups) when available (Section 6.2). MQTT endpoints **MUST** use `mqtts://` or `wss://` over TLS 1.3+, CoAP endpoints **MUST** use `coaps://` over DTLS 1.3+ or OSCORE (RFC 8613), and custom extension protocols **MUST** use encrypted, authenticated transport schemes—cleartext schemes (`http://`, `ws://`, `coap://`, `mqtt://`, `ftp://`, `telnet://`) **MUST NOT** be used.
 
 ### 2.0 Capability-Bound Hypermedia & Transport Rules
 
-Rather than generic REST hypermedia wrappers (`_links`, `_embedded`, HAL, Siren, or Hydra), SCOP enforces **Capability-Bound Hypermedia** ([ADR 0007](./docs/adr/0007-capability-bound-hypermedia-and-epoch-recovery.md)):
+Rather than generic REST hypermedia wrappers (`_links`, `_embedded`, HAL, Siren, or Hydra), SCOP enforces **Capability-Bound Hypermedia** ([ADR 0007](./docs/adr/0007-capability-bound-hypermedia-and-epoch-recovery.md), [ADR 0008](./docs/adr/0008-extensible-protocol-profiles-and-deployment-topologies.md)):
 
 1. **Zero Client Path Concatenation:** Clients and plugins **MUST** navigate exclusively using explicit, flat, schema-validated `*_uri` / `uri` fields and RFC 8288 `Link` headers returned by the protocol. Clients **MUST NOT** construct endpoint paths (such as `/scop/access`, `/scop/guest-session`, `/.well-known/jwks.json`, or `/authz-info`) or append session query parameters by string concatenation.
-2. **Queryless Opaque Path Binding (DPoP `htu` Integrity):** Because RFC 9449 §4.2.2 strips query and fragment components when computing `dpop.payload.htu`, all control-plane and authorization capability URIs (`gatekeeper_uri`, `jwks_uri`, `guest_device_auth_uri`, `renegotiate_uri`, `guest_session_uri`, and `authz_info_uri`) **MUST** be queryless and fragmentless opaque URIs. Encoding resource identifiers in the URI path ensures every DPoP proof cryptographically commits to the exact target resource.
+2. **Queryless Opaque Path Binding (DPoP `htu` Integrity):** Because RFC 9449 §4.2.2 strips query and fragment components when computing `dpop.payload.htu`, all control-plane and authorization capability URIs (`gatekeeper_uri`, `jwks_uri`, `guest_device_auth_uri`, `renegotiate_uri`, `guest_session_uri`, and `authz_info_uri`) **MUST** be queryless and fragmentless opaque URIs. Encoding resource identifiers in the URI path ensures every proof-of-possession signature cryptographically commits to the exact target resource.
 3. **Normative RFC 8288 `Link` Relation Registry & Header/Body Parity:**
    Gatekeepers **SHOULD** emit matching RFC 8288 `Link` headers on HTTP responses (and **MUST** emit `https://w3id.org/scop/rel/renegotiate` on `granted_scoped` and `409 epoch_revoked` responses, and `https://w3id.org/scop/rel/guest-session` on `ephemeral_guest` responses):
 
    | RFC 8288 `rel` Value | Corresponding JSON Field | Target Semantics |
    | :--- | :--- | :--- |
    | `https://w3id.org/scop/rel/gatekeeper` | `gatekeeper_uri` | Capability handshake endpoint (`POST`) |
-   | `https://w3id.org/scop/rel/renegotiate` | `renegotiate_uri` | Same-origin re-handshake endpoint on TTL renewal or `409 epoch_revoked` (`POST`) |
+   | `https://w3id.org/scop/rel/renegotiate` | `renegotiate_uri` | Same-origin re-handshake endpoint on TTL renewal or `409` / MQTT `0x87` `epoch_revoked` (`POST`) |
    | `https://w3id.org/scop/rel/guest-session` | `guest_session_uri` | Opaque path-bound guest session teardown resource (`DELETE`) |
    | `https://w3id.org/scop/rel/guest-device-auth` | `guest_device_auth_uri` | RFC 8628 + `dpop_jkt` guest device authorization bootstrap (`POST`) |
    | `https://w3id.org/scop/rel/jwks` | `jwks_uri` | Gatekeeper `SCOPSessionJWT` public verification keyset (`GET`) |
@@ -56,9 +106,9 @@ Rather than generic REST hypermedia wrappers (`_links`, `_embedded`, HAL, Siren,
    **Header-to-Body Integrity Invariant:** Whenever an HTTP response contains **both** a JSON body `*_uri` property and an RFC 8288 `Link` header for the same relation, their URI strings **MUST** be byte-identical. Any discrepancy **MUST** cause the client to abort immediately as a proxy/header-tampering security error.
 4. **HTTP `3xx` Redirect Prohibition & Origin Pinning:**
    - **Step 1 Discovery:** Calling Entities **MAY** follow at most `3` `https://` redirects while dereferencing a Principal's WebID RDF document.
-   - **Step 2 & Step 3 Authenticated Requests:** Gatekeepers and execution endpoints **MUST NOT** emit HTTP `3xx` redirects on handshake, MCP, WHIP/WHEP, or guest-teardown requests, and clients **MUST NOT** follow `3xx` redirects on any DPoP-authenticated call (preventing credential leakage and DPoP signing-oracle abuse).
+   - **Step 2 & Step 3 Authenticated Requests:** Gatekeepers and execution endpoints **MUST NOT** emit HTTP `3xx` redirects on handshake, MCP, WHIP/WHEP, Matter HTTP controller, or guest-teardown requests, and clients **MUST NOT** follow `3xx` redirects on any DPoP-authenticated call (preventing credential leakage and DPoP signing-oracle abuse).
    - **Control-Plane Same-Origin Pinning:** `renegotiate_uri` and `guest_session_uri` **MUST** share the exact HTTPS origin (`scheme + host + port`) of the verified Step 1 `gatekeeper_uri`. Clients **MUST** reject cross-origin control-plane URIs and perform fresh Step 1 WebID RDF re-discovery if a roaming Principal migrates Gatekeeper origins.
-   - **Data-Plane `aud`-Bound Delegation:** `endpoints[].uri` and `endpoints[].authz_info_uri` **MAY** target delegated media, MCP, or IoT hosts (`https://`, `wss://`, `coaps://`) because those hosts receive only Gatekeeper-signed `SCOPSessionJWT` tokens pinned to `aud === endpoints[i].uri`—never the caller's Solid-OIDC identity token.
+   - **Data-Plane `aud`-Bound Delegation:** `endpoints[].uri` and `endpoints[].authz_info_uri` **MAY** target delegated media, MCP, Matter, MQTT, or custom encrypted edge workers (`https://`, `wss://`, `coaps://`, `mqtts://`, or encrypted custom schemes) because those hosts receive only Gatekeeper-signed `SCOPSessionJWT` tokens pinned to `aud === endpoints[i].uri` with per-plugin partitioned `permitted_tools`—never the caller's Solid-OIDC identity token.
 
 ---
 
@@ -96,7 +146,7 @@ Implementations **MUST NOT** depend on any centralized directory server, broker,
 **Discovery Response (`200 OK`, `application/json`, `SCOPDiscoveryDocument`):**
 ```json
 {
-  "protocol_version": "1.0",
+  "protocol_version": "1.1",
   "principal_webid": "https://sergio.example/profile/card#me",
   "gatekeeper_uri": "https://gk.sergio.example/scop/access",
   "jwks_uri": "https://gk.sergio.example/scop/keys",
@@ -164,7 +214,7 @@ Gatekeepers in **all** deployment environments (production, staging, and local d
   ]
 }
 ```
-*(In the grant above, `webrtc-video` **MUST** be suppressed while `motion_state` is `"driving"`, `"moving"`, or `"unknown"` in an automotive context, and `renegotiate_uri` **MUST** share the exact HTTPS origin of `gatekeeper_uri`. When `device_context.device_trust == "ephemeral_guest"`, the response **MUST** also include `guest_session_uri` and `Link: <...>; rel="https://w3id.org/scop/rel/guest-session"`; when an endpoint uses `protocol == "coap-v1"`, that endpoint entry **MUST** include `authz_info_uri`.)*
+*(In the grant above, `webrtc-video` **MUST** be suppressed while `motion_state` is `"driving"`, `"moving"`, or `"unknown"` in an automotive context, and `renegotiate_uri` **MUST** share the exact HTTPS origin of `gatekeeper_uri`. When `device_context.device_trust == "ephemeral_guest"`, the response **MUST** also include `guest_session_uri` and `Link: <...>; rel="https://w3id.org/scop/rel/guest-session"`; whenever any `endpoints[i].uri` uses the `coaps://` scheme—regardless of whether `protocol` is `"coap-v1"`, `"matter-1.4"`, or a custom CoAP profile—that endpoint entry **MUST** include `authz_info_uri`.)*
 
 **Response Body — Privacy-Minimized Restricted Fallback (`200 OK`, `SCOPAccessResponse`):**
 ```json
@@ -214,7 +264,7 @@ All non-`2xx` responses from SCOP HTTP endpoints **MUST** use `Content-Type: app
 
 ### 2.3 Scoped Session Token Profile (`SCOPSessionJWT`)
 
-Every `session_token` issued in `SCOPAccessResponse.endpoints[]` **MUST** be a DPoP-bound JSON Web Token ([ADR 0002](./docs/adr/0002-end-to-end-dpop-sender-constrained-sessions.md)) adhering to `schemas/session-token-claims.schema.json`:
+Every `session_token` issued in `SCOPAccessResponse.endpoints[]` **MUST** be a sender-constrained JSON Web Token ([ADR 0002](./docs/adr/0002-end-to-end-dpop-sender-constrained-sessions.md), [ADR 0008](./docs/adr/0008-extensible-protocol-profiles-and-deployment-topologies.md)) adhering to `schemas/session-token-claims.schema.json`:
 
 - **JOSE Header:**
   - `typ`: **MUST** equal `"scop-session+jwt"`.
@@ -241,20 +291,21 @@ Every `session_token` issued in `SCOPAccessResponse.endpoints[]` **MUST** be a D
 }
 ```
 
+- **Per-Endpoint `permitted_tools` Partitioning:** `permitted_tools` generalizes across all capability-bearing protocols (MCP tool names, MQTT pub/sub topic capabilities such as `"sub:home/sensors/*"`, Matter cluster actions such as `"matter.thermostat.read"`, and custom vendor capabilities). Whenever a single handshake grants multiple endpoints, the Gatekeeper **MUST** partition the tier's surviving `allowedTools` strictly per plugin so that `endpoints[i].permitted_tools` and its `SCOPSessionJWT` contain **only** capabilities registered by `endpoints[i]`'s plugin—preventing cross-plugin capability leakage (e.g., an MQTT broker never learns which MCP calendar tools are granted). All capability strings **MUST** be free of ASCII/Unicode control and Bidi-override characters (Section 6.4).
 - **Mandatory Endpoint Verification Rules:** Any execution endpoint verifying a `SCOPSessionJWT` **MUST** reject the request if:
   1. `header.typ != "scop-session+jwt"` or signature verification fails (`401 auth_required`);
-  2. `aud` is not byte-identical to the receiving endpoint's canonical URI (`403 policy_denied`, preventing cross-endpoint replay between `/rtc/audio`, `/rtc/video`, and `/mcp`);
+  2. `aud` is not byte-identical to the receiving endpoint's canonical encrypted URI (`403 policy_denied`, preventing cross-endpoint replay between `/rtc/audio`, `/rtc/video`, `/mcp`, `mqtts://`, and `/matter/*`);
   3. `scop_protocol` does not match the endpoint's protocol handler (`403 policy_denied`);
-  4. `cnf.jkt` does not match `BASE64URL(HASH(JCS(dpop_proof.header.jwk)))` computed with a collision-resistant hash of at least 256-bit strength (SHA-256 baseline per RFC 7638, or stronger negotiated digest; Section 6.2) on the accompanying `DPoP` header (`401 auth_required`);
+  4. `cnf.jkt` does not match `BASE64URL(HASH(JCS(pop_proof.header.jwk)))` computed with a collision-resistant hash of at least 256-bit strength (SHA-256 baseline per RFC 7638, or stronger negotiated digest; Section 6.2) on the accompanying proof-of-possession signature (`401 auth_required`);
   5. `now >= exp` or `now < nbf - 5` (`401 auth_required`, optionally supplying `renegotiate_uri`);
   6. `jti` or `cnf.jkt` has been explicitly revoked (`401 auth_required`); or
-  7. `policy_epoch` is older than the Gatekeeper's active safety/mode epoch (`409 epoch_revoked` with `renegotiate_uri` and `Link: <renegotiate_uri>; rel="https://w3id.org/scop/rel/renegotiate"`, unless the new mode terminally blocks the caller, in which case `403 policy_denied` **MAY** be returned directly).
+  7. `policy_epoch` is older than the Gatekeeper's active safety/mode epoch (`409 epoch_revoked` with `renegotiate_uri` and `Link: <renegotiate_uri>; rel="https://w3id.org/scop/rel/renegotiate"` on HTTP, or MQTT v5 `DISCONNECT 0x87` User Properties per Section 2.4.4, unless the new mode terminally blocks the caller, in which case `403 policy_denied` **MAY** be returned directly).
 
 ---
 
 ### 2.4 Step 3: Sender-Constrained Execution Profiles
 
-Plain RFC 6750 `Authorization: Bearer` tokens and HTTP `3xx` redirects **MUST NOT** be used on negotiated SCOP execution endpoints.
+Plain RFC 6750 `Authorization: Bearer` tokens, replayable static passwords, cleartext transport schemes (`http://`, `ws://`, `coap://`, `mqtt://`), and HTTP `3xx` redirects **MUST NOT** be used on negotiated SCOP execution endpoints.
 
 1. **Model Context Protocol (`mcp-2026-07-28` — `POST <endpoints[i].uri>`):**
    - **Headers:** `Authorization: DPoP <session_token>`, `DPoP: <dpop_proof_jwt>` (with `htm: "POST"`, `htu: "<endpoints[i].uri>"`, `ath: BASE64URL(HASH(<session_token>))` using SHA-256 or stronger `>= 256`-bit collision-resistant digest per Section 6.2), and `MCP-Protocol-Version: 2026-07-28`.
@@ -264,19 +315,44 @@ Plain RFC 6750 `Authorization: Bearer` tokens and HTTP `3xx` redirects **MUST NO
 
 2. **Real-Time Audio & Video (`webrtc-audio`, `webrtc-video` — `POST <endpoints[i].uri>`):**
    - **Signaling Profile:** HTTP SDP negotiation **SHOULD** conform to WebRTC-HTTP Ingestion/Egress (RFC 9725 WHIP/WHEP) over HTTPS at `endpoints[i].uri`, authenticated with `Authorization: DPoP <session_token>` and `DPoP: <dpop_proof_jwt>`. ICE/TURN credentials returned in `Link: <turn:...>; rel="ice-server"` headers **MUST** have TTL `<= expires_in`, and WHIP/WHEP `201 Created` (`application/sdp`) or `409 Conflict` responses **SHOULD** carry `Link: <renegotiate_uri>; rel="https://w3id.org/scop/rel/renegotiate"`.
-   - **Media Security & Continuous Safety Interlock:** Media streams **MUST** use DTLS-SRTP (DTLS 1.3+ **RECOMMENDED**). If host telemetry transitions to an unsafe motion state (`parked -> driving`) or `currentMode` switches to `EmergencyOnly` mid-call, the Gatekeeper **MUST** immediately terminate inbound/outbound video RTP tracks (or trigger SDP renegotiation removing `m=video`) within `1` second and increment `policy_epoch`.
+   - **Media Security & Continuous Safety Interlock:** Media streams **MUST** use DTLS-SRTP (DTLS 1.3+ **RECOMMENDED**). If host telemetry transitions to an unsafe motion state (`parked -> driving`), a paired phone's signed telemetry heartbeat exceeds `5` seconds (`motion_state -> "unknown"`), or `currentMode` switches to `EmergencyOnly` mid-call, the Gatekeeper **MUST** immediately terminate inbound/outbound video RTP tracks (or trigger SDP renegotiation removing `m=video`) within `1` second and increment `policy_epoch`.
 
-3. **Constrained IoT / M2M (`coap-v1` — `endpoints[i].uri` & `endpoints[i].authz_info_uri`):**
-   - **Transport & Capability-Bound ACE-OAuth PoP:** Endpoints **MUST** use `coaps://` over DTLS 1.3+ (or OSCORE RFC 8613) following ACE-OAuth (RFC 9200) with IANA COSE-registered asymmetric algorithms. Rather than hardcoding `/authz-info`, the Calling Entity **MUST** `POST` the `session_token` to the explicit queryless `coaps://` `endpoints[i].authz_info_uri` returned in `SCOPAccessResponse`, establishing a PoP-bound DTLS/OSCORE security context bound to `cnf.jkt` before invoking `endpoints[i].uri`. Cleartext `coap://` **MUST NOT** carry SCOP tokens.
+3. **Constrained IoT / ACE-CoAP (`coap-v1` & any `coaps://` endpoint — `endpoints[i].uri` & `endpoints[i].authz_info_uri`):**
+   - **Transport & Universal `coaps://` Hypermedia:** Endpoints **MUST** use `coaps://` over DTLS 1.3+ (or OSCORE RFC 8613) following ACE-OAuth (RFC 9200) with IANA COSE-registered asymmetric algorithms. Whenever `endpoints[i].uri` uses `coaps://` (including `coap-v1`, `coaps://` Matter Controller bridges, or custom CoAP extensions), `SCOPAccessResponse` **MUST** include the explicit queryless `coaps://` `endpoints[i].authz_info_uri`. Rather than hardcoding `/authz-info`, the Calling Entity **MUST** `POST` the `session_token` to `endpoints[i].authz_info_uri` to establish a PoP-bound DTLS/OSCORE security context bound to `cnf.jkt` before invoking `endpoints[i].uri`. Cleartext `coap://` **MUST NOT** carry SCOP tokens.
 
-4. **Sandboxed Intake Fallback (`sandboxed-intake-form`):**
-   - Unauthenticated or `Unknown` fallback endpoint at `endpoints[i].uri` accepting rate-limited, CSRF/origin-protected asynchronous contact submissions without granting direct Pod, MCP, or real-time media access.
+4. **Publish/Subscribe IoT Telemetry & Command (`mqtt-v5` — `mqtts://` or `wss://` at `endpoints[i].uri`):**
+   - **Transport & In-Band `SCOP-DPOP-1` Enhanced Authentication:** Connections **MUST** use `mqtts://` over TLS 1.3+ (or MQTT over WebSockets `wss://` over TLS 1.3+); cleartext `mqtt://` **MUST NOT** be used. Clients authenticate in-band via OASIS MQTT v5.0 Enhanced Authentication (§4.12) setting `Authentication Method` (`0x15`) to `"SCOP-DPOP-1"` on `CONNECT` (and on `AUTH` `0x19 Re-authenticate` prior to `exp`).
+   - **Sender-Constrained Proof Format (`typ: "scop-pop+jwt"`):** `Authentication Data` (`0x16`) carries a UTF-8 JSON object `{"session_token": "<SCOPSessionJWT>", "pop_proof": "<JWT>"}` (or two-step challenge response when the broker replies `AUTH 0x18 Continue authentication` with a fresh server nonce), where `pop_proof` is an asymmetric JWT signed by the private key matching `session_token.cnf.jkt` with JOSE header `typ: "scop-pop+jwt"` + public `jwk`, and payload claims `uri` (`=== endpoints[i].uri`), `ath` (`BASE64URL(HASH(session_token))`), `iat` (`|now - iat| <= 60s`), single-use `jti`, and `tls_exporter` (base64url 32-byte RFC 8446 / RFC 9266 TLS 1.3 exporter value under label `"EXPORTER-SCOP-MQTT-1"`) or broker `nonce`.
+   - **Topic Capability Enforcement & Mid-Session Epoch Recovery:** Brokers **MUST** authorize `PUBLISH` and `SUBSCRIBE` packets strictly against the partitioned topic capabilities in `claims["permitted_tools"]` (e.g., `"sub:home/sensors/*"`, `"pub:home/hvac/target"`). If `policy_epoch` advances mid-session, the broker **MUST** send an MQTT v5 `DISCONNECT` packet with Reason Code `0x87 (Not authorized)` and MQTT v5 User Properties (`0x26`) `scop-error = "epoch_revoked"` and `scop-renegotiate-uri = "<renegotiate_uri>"`. Calling Entities **MUST** verify `scop-renegotiate-uri` shares the exact Step 1 `gatekeeper_uri` HTTPS origin (falling back to the Step 2 `renegotiate_uri` if omitted) and execute at most `1` automatic re-handshake per epoch change.
+
+5. **Smart Home Fabric & Local Actuation (`matter-1.4` — Gatekeeper-Mediated Matter Controller Bridge):**
+   - **Cryptographic NOC Isolation Boundary:** Because CSA Matter nodes operate on local IPv6 Thread or Wi-Fi fabrics governed by fabric Operational Certificates (NOCs) and CASE sessions, Gatekeepers **MUST NOT** export raw Matter fabric NOC private keys or device commissioning passcodes to external Calling Entities. Instead, a Gatekeeper (typically running on a Home Edge Hub / Thread Border Router; Section 1.3) exposes a queryless `https://`, `wss://`, or `coaps://` (+ `authz_info_uri`) Matter Controller capability endpoint at `endpoints[i].uri`.
+   - **Execution & Cluster Scoping:** Calling Entities invoke `endpoints[i].uri` using standard HTTP DPoP (or ACE-OAuth PoP for `coaps://`) with their `SCOPSessionJWT` (`scop_protocol: "matter-1.4"`). The Gatekeeper's Matter Controller plugin verifies that the requested cluster/attribute operation is explicitly present in the partitioned `claims["permitted_tools"]` allowlist (e.g., `"matter.thermostat.read"`, `"matter.thermostat.set_setpoint"`) and translates authorized calls into local Matter CASE commands.
+
+6. **Sandboxed Intake Fallback (`sandboxed-intake-form`):**
+   - Unauthenticated or `Unknown` fallback endpoint at `endpoints[i].uri` accepting rate-limited, CSRF/origin-protected asynchronous contact submissions without granting direct Pod, MCP, IoT, or real-time media access.
+
+---
+
+### 2.5 Protocol Identifier Extensibility & Custom Transport Contract
+
+`SCOPAccessRequest.supported_protocols`, `SCOPGatekeeperPolicy.tiers.<Tier>.allowedChannels`, `SCOPAccessResponse.endpoints[].protocol`, and `SCOPSessionJWTClaims.scop_protocol` are **open, extensible protocol-profile strings** matching `^[a-z0-9][a-z0-9._-]*$` (`1..64` characters)—never a closed enumeration ([ADR 0008](./docs/adr/0008-extensible-protocol-profiles-and-deployment-topologies.md)):
+
+1. **Two-Tier Protocol Identifier Namespace:**
+   - **Well-Known SCOP Profiles:** Lowercase `<family>-<version_or_profile>` identifiers defined in `SPEC.md` or public SCOP profile specifications (e.g., `mcp-2026-07-28`, `webrtc-audio`, `webrtc-video`, `coap-v1`, `mqtt-v5`, `matter-1.4`, `matrix-messaging`, `activitypub-bridge`, `sandboxed-intake-form`).
+   - **Domain-Namespaced & Experimental Profiles:** Organizations, industry consortia, and vertical ecosystems **MAY** define custom protocol identifiers without modifying SCOP JSON Schemas by using reverse-DNS namespacing (`com.acme.energy-v1`, `org.ros2.telemetry-v1`) or experimental `x-<vendor>-<profile>` prefixes.
+2. **Mandatory Four-Point Security Contract for Extension Protocols:**
+   Every custom or community protocol binding **MUST** enforce all four invariants:
+   - **Encrypted Transport Only:** `endpoints[i].uri` and `SCOPSessionJWTClaims.aud` **MUST** use an encrypted, authenticated transport scheme (TLS 1.3+, DTLS 1.3+, OSCORE, or CASE with `>= 128`-bit post-quantum-equivalent symmetric strength) and **MUST NOT** use cleartext schemes (`http://`, `ws://`, `coap://`, `mqtt://`, `ftp://`, `telnet://`). Any `coaps://` endpoint **MUST** include queryless `authz_info_uri`.
+   - **Asymmetric Proof-of-Possession (`cnf.jkt`) & `aud` Pinning:** The protocol handler **MUST** validate `SCOPSessionJWT` (`typ == "scop-session+jwt"`, `aud === endpoints[i].uri`, `scop_protocol === endpoints[i].protocol`) and cryptographically verify caller possession of the private key matching `cnf.jkt` (via RFC 9449 DPoP on HTTP/WS, ACE-OAuth PoP on CoAPS, or `typ: "scop-pop+jwt"` channel-bound challenge/exporter proof on non-HTTP transports).
+   - **Per-Endpoint `permitted_tools` Isolation & Text Hygiene:** Fine-grained operations, topics, or RPC methods **MUST** be gated by the plugin's partitioned `permitted_tools` claim, rejecting ASCII/Unicode control and Bidi characters.
+   - **Continuous `policy_epoch` Revocation & Fail-Closed Guest Stripping:** Active sessions **MUST** terminate or trigger same-origin `renegotiate_uri` recovery (max `1` automatic re-handshake) when `policy_epoch` advances, and unrecognized custom protocols **MUST** evaluate fail-closed as `"unclassified"` in Stage 3 (`ephemeral_guest`).
 
 ---
 
 ## 3. Deterministic Three-Way Capability Intersection & Safety Algebra
 
-Gatekeepers **MUST** compute negotiated capabilities via the following five-stage pipeline ([ADR 0003](./docs/adr/0003-deterministic-three-way-intersection-and-safety-interlocks.md)):
+Gatekeepers **MUST** compute negotiated capabilities via the following five-stage pipeline ([ADR 0003](./docs/adr/0003-deterministic-three-way-intersection-and-safety-interlocks.md), [ADR 0008](./docs/adr/0008-extensible-protocol-profiles-and-deployment-topologies.md)):
 
 $$\text{EffectiveEndpoints} = F_{\text{caller}}\left(F_{\text{safety}}\left(F_{\text{guest}}\left(F_{\text{mode}}\left(F_{\text{tier}}(\text{Caller}, \text{Policy})\right)\right)\right)\right)$$
 
@@ -292,29 +368,32 @@ $$\text{EffectiveEndpoints} = F_{\text{caller}}\left(F_{\text{safety}}\left(F_{\
    | `currentMode` | `InnerCircle` Default Rule | `Business` Default Rule | `Unknown` Default Rule |
    | :--- | :--- | :--- | :--- |
    | `Available` | All configured `allowedChannels` & `allowedTools` | All configured `allowedChannels` & `allowedTools` (subject to `schedulingWindow`) | Configured `allowedChannels` (e.g., `sandboxed-intake-form`) |
-   | `FocusWork` | All configured `allowedChannels` & `allowedTools` | Suppress `webrtc-video` & `webrtc-audio`; async `mcp-*` & messaging permitted | Configured `allowedChannels` (`sandboxed-intake-form` only) |
-   | `Traveling` | All configured channels intersected with live mobile/automotive safety guards | Suppress `webrtc-video` & `webrtc-audio`; async `mcp-*` & messaging permitted | Configured `allowedChannels` (`sandboxed-intake-form` only) |
-   | `EmergencyOnly` | Suppress `webrtc-video`; permit `webrtc-audio`, messaging, & emergency/read-only tools | **Deny all channels & tools** (`403 policy_denied`) | **Deny all channels & tools** (`403 policy_denied`) |
+   | `FocusWork` | All configured `allowedChannels` & `allowedTools` | Suppress `webrtc-video` & `webrtc-audio`; async `mcp-*`, messaging, & permitted non-media channels allowed | Configured `allowedChannels` (`sandboxed-intake-form` only) |
+   | `Traveling` | All configured channels intersected with live mobile/automotive safety guards | Suppress `webrtc-video` & `webrtc-audio`; async `mcp-*`, messaging, & permitted non-media channels allowed | Configured `allowedChannels` (`sandboxed-intake-form` only) |
+   | `EmergencyOnly` | Suppress `webrtc-video` and all physical IoT/actuation/transport channels (`coap-*`, `mqtt-*`, `matter-*`, custom transports) unless explicitly overridden; permit `webrtc-audio`, messaging, & emergency/read-only tools | **Deny all channels & tools** (`403 policy_denied`) | **Deny all channels & tools** (`403 policy_denied`) |
 
 3. **Stage 3 — Guest Category & Projection Overlay ($F_{\text{guest}}$):**
-   When `device_trust == "ephemeral_guest"`, retain only channels whose normative category is present in `guestDevicePolicy.permittedCategories`, and retain only social bridges listed in `guestDevicePolicy.allowedSocialProjections`:
+   When `device_trust == "ephemeral_guest"`, retain only channels whose Gatekeeper-verified normative category is present in `guestDevicePolicy.permittedCategories`, and retain only social/messaging bridges listed in `guestDevicePolicy.allowedSocialProjections`:
 
-   | Protocol Pattern | Normative Category |
+   | Protocol Pattern (Gatekeeper / Verified Plugin Manifest) | Normative Category |
    | :--- | :--- |
    | `mcp-*` | `mcp_tools` |
-   | `webrtc-*`, `coap-*` | `transport` |
+   | `webrtc-*`, `coap-*`, `mqtt-*`, `matter-*` | `transport` |
    | `matrix-*`, `xmpp-*`, `mls-*` | `messaging` |
    | `*-bridge` (e.g., `activitypub-bridge`) | `social_bridge` |
    | `sandboxed-intake-form` | `intake` |
+   | Unrecognized custom / vendor extension (`com.vendor.*`, `x-*` without verified plugin manifest category) | `unclassified` *(always suppressed on `ephemeral_guest`)* |
+
+   *(Security Rule: Protocol category assignment **MUST** be enforced by the Trusted Gatekeeper and verified plugin manifests—never via untrusted user-editable Pod overrides—so a policy typo cannot misclassify an IoT actuator as `"messaging"` on borrowed guest hardware.)*
 
 4. **Stage 4 — Hardware Availability & Fail-Closed Physical Safety Guard ($F_{\text{safety}}$):**
-   Intersect remaining channels with locally active, healthy Gatekeeper plugins, then apply non-bypassable physical safety guards:
-   - **Automotive & High-Velocity Motion Guard:** Whenever `device_type == "vehicle"` (or `device_type == "mobile"` paired to an automotive head-unit / vehicle telemetry context) **and** `motion_state` is in `["driving", "moving", "unknown"]`, the Gatekeeper **MUST** remove `webrtc-video`—even for `InnerCircle`.
-   - **Fail-Closed Sensor Fusion:** If multiple sensors conflict (e.g., CAN-bus gear reports `"parked"` while GNSS velocity exceeds `5 km/h`) or telemetry age exceeds `5` seconds on a vehicle node, `motion_state` **MUST** evaluate as `"unknown"` (fail-closed -> video suppressed).
+   Intersect remaining channels with locally active, healthy Gatekeeper plugins (or healthy delegated edge workers), partition surviving `allowedTools` per plugin, and apply non-bypassable physical safety guards:
+   - **Automotive & High-Velocity Motion Guard:** Whenever `device_type == "vehicle"` (or `device_type == "mobile"` paired to an **Android Auto** head-unit / vehicle telemetry context) **and** `motion_state` is in `["driving", "moving", "unknown"]`, the Gatekeeper **MUST** remove `webrtc-video`—even for `InnerCircle`.
+   - **Fail-Closed Sensor Fusion & Split-Worker Heartbeat Guard:** If multiple sensors conflict (e.g., CAN-bus/VHAL gear reports `"parked"` while GNSS velocity exceeds `5 km/h`), local vehicle telemetry age exceeds `5` seconds, **or** in a split Front-Door Gatekeeper + paired **Android Auto** smartphone architecture (Section 1.3) the phone's signed telemetry heartbeat age exceeds `5` seconds (e.g., cellular tunnel loss), `motion_state` **MUST** evaluate as `"unknown"` (fail-closed -> `webrtc-video` suppressed).
 
 5. **Stage 5 — Caller Protocol Intersection ($F_{\text{caller}}$):**
    Intersect surviving channels with `request.supported_protocols`.
-   - If one or more non-intake channels remain, return `200 OK` with `status: "granted_scoped"`, including `renegotiate_uri` (and `guest_session_uri` if `device_trust == "ephemeral_guest"`).
+   - If one or more non-intake channels remain, return `200 OK` with `status: "granted_scoped"`, per-endpoint partitioned `permitted_tools`, and `renegotiate_uri` (plus `guest_session_uri` if `device_trust == "ephemeral_guest"`, and `authz_info_uri` on any `coaps://` endpoint).
    - If zero scoped channels remain, check whether `Unknown.allowedChannels` permits `"sandboxed-intake-form"` under the active mode: if `"sandboxed-intake-form"` is permitted (either requested in `supported_protocols` or offered as the tier's sole fallback), return `200 OK` with `status: "restricted_fallback"` (redacting `active_mode`, `device_context`, `renegotiate_uri`, and `guest_session_uri` when `matched_tier == "Unknown"`); otherwise return `403 Forbidden` (`empty_intersection` or `policy_denied`).
 
 ### 3.2 Timezone-Safe `schedulingWindow` Evaluation
@@ -348,8 +427,22 @@ Stored in the Principal's Solid Pod under strict owner-only write ACP/WAC (`sche
   "tiers": {
     "InnerCircle": {
       "members": ["https://alice.example/profile/card#me"],
-      "allowedChannels": ["mcp-2026-07-28", "webrtc-video", "webrtc-audio", "coap-v1"],
-      "allowedTools": ["read_free_busy", "propose_meeting", "book_slot"],
+      "allowedChannels": [
+        "mcp-2026-07-28",
+        "webrtc-video",
+        "webrtc-audio",
+        "coap-v1",
+        "mqtt-v5",
+        "matter-1.4"
+      ],
+      "allowedTools": [
+        "read_free_busy",
+        "propose_meeting",
+        "book_slot",
+        "sub:home/sensors/*",
+        "matter.thermostat.read",
+        "matter.thermostat.set_setpoint"
+      ],
       "autoApproveScheduling": true
     },
     "Business": {
@@ -447,14 +540,14 @@ When a Principal accesses messaging or social projections from borrowed hardware
 
 Gatekeepers verifying `POST <gatekeeper_uri>` / `POST <renegotiate_uri>` (and execution or teardown endpoints verifying Step 3 `SCOPSessionJWT` or `DELETE <guest_session_uri>` requests) **MUST** perform all eight checks:
 
-1. **Header Syntax & Type Separation:** Confirm `Authorization` uses scheme `DPoP` (not `Bearer`); verify `dpop.header.typ == "dpop+jwt"` and token `header.typ` matches expected type (`"at+jwt"`, `"JWT"`/`"id_token"` on Step 2; `"scop-session+jwt"` on Step 3) to prevent token type-confusion attacks.
-2. **Negotiated Asymmetric Algorithm Policy:** Verify both token and DPoP proof `alg` headers specify IANA-registered asymmetric digital signature identifiers permitted by the Gatekeeper's policy (and advertised in `supported_algs` when present; Section 6.2); unconditionally reject `"none"` and all symmetric MAC algorithms.
+1. **Header Syntax & Type Separation:** Confirm HTTP `Authorization` uses scheme `DPoP` (not `Bearer`); verify `dpop.header.typ == "dpop+jwt"` on HTTP/WS (or `pop_proof.header.typ == "scop-pop+jwt"` on MQTT v5 `SCOP-DPOP-1` and non-HTTP transports) and token `header.typ` matches expected type (`"at+jwt"`, `"JWT"`/`"id_token"` on Step 2; `"scop-session+jwt"` on Step 3) to prevent token type-confusion attacks.
+2. **Negotiated Asymmetric Algorithm Policy:** Verify both token and DPoP/PoP proof `alg` headers specify IANA-registered asymmetric digital signature identifiers permitted by the Gatekeeper's policy (and advertised in `supported_algs` when present; Section 6.2); unconditionally reject `"none"` and all symmetric MAC algorithms.
 3. **WebID-to-Issuer Delegation (`solid:oidcIssuer`):** On Step 2, extract `webid` and `iss` from the Solid-OIDC token, dereference `webid` over HTTPS, and confirm the WebID RDF graph contains `<webid> <http://www.w3.org/ns/solid/terms#oidcIssuer> <iss>` before validating the token signature against `iss`'s OIDC discovery JWKS.
-4. **Token Claims (`exp`, `nbf`, `aud`):** Verify token validity window (`5s` max clock skew on `nbf`/`exp`) and confirm `aud` includes `"solid"` or the canonical `gatekeeper_uri` on Step 2 (and equals the exact `endpoints[i].uri` on Step 3).
-5. **Proof-of-Possession Key Binding (`cnf.jkt`):** Compute the RFC 7638 JWK thumbprint of `dpop.header.jwk` using a collision-resistant hash of at least 256-bit strength (SHA-256 baseline or stronger negotiated digest; verifying `jwk` contains no private key parameters) and confirm byte-equality with `token.cnf.jkt`.
-6. **HTTP Target & Token Hash Binding (`htm`, `htu`, `ath`):** Verify `dpop.payload.htm` matches the HTTP method (`"POST"` / `"DELETE"`), `dpop.payload.htu` matches the exact scheme+authority+path of the target capability URI (`gatekeeper_uri`, `renegotiate_uri`, `endpoints[i].uri`, or `guest_session_uri`), and `dpop.payload.ath === BASE64URL(HASH(ascii(token)))` using a hash function with at least 256-bit collision resistance (SHA-256 or stronger; Section 6.2).
-7. **Bounded Clock Skew & Replay Cache (`iat`, `jti`, `DPoP-Nonce`):** Reject DPoP proofs where `|now - dpop.payload.iat| > 60` seconds. Record `(cnf.jkt, dpop.payload.jti)` in an atomic single-use replay cache with TTL `>= 120` seconds, rejecting duplicates with `401 Unauthorized`. Gatekeepers under high load **MAY** require `DPoP-Nonce` (RFC 9449 §8).
-8. **Body Claim & Hypermedia Origin Consistency:** If `request.caller_webid` is supplied in Step 2, verify exact string equality with the authenticated `webid` claim (`403 webid_mismatch` on discrepancy). Clients **MUST** reject `3xx` redirects on authenticated calls, verify `Link` header parity against JSON `*_uri` fields, and verify `renegotiate_uri` / `guest_session_uri` match the verified Step 1 `gatekeeper_uri` origin.
+4. **Token Claims (`exp`, `nbf`, `aud`):** Verify token validity window (`5s` max clock skew on `nbf`/`exp`) and confirm `aud` includes `"solid"` or the canonical `gatekeeper_uri` on Step 2 (and equals the exact encrypted `endpoints[i].uri` on Step 3).
+5. **Proof-of-Possession Key Binding (`cnf.jkt`):** Compute the RFC 7638 JWK thumbprint of the proof's `header.jwk` using a collision-resistant hash of at least 256-bit strength (SHA-256 baseline or stronger negotiated digest; verifying `jwk` contains no private key parameters) and confirm byte-equality with `token.cnf.jkt`.
+6. **Target & Token Hash Binding (`htm`, `htu`/`uri`, `ath`):** On HTTP/WS, verify `dpop.payload.htm` matches the HTTP method (`"POST"` / `"DELETE"`) and `dpop.payload.htu` matches the exact scheme+authority+path of the target capability URI (`gatekeeper_uri`, `renegotiate_uri`, `endpoints[i].uri`, or `guest_session_uri`); on MQTT v5 `SCOP-DPOP-1`, verify `pop_proof.payload.uri === endpoints[i].uri` and channel-bound `tls_exporter` (`EXPORTER-SCOP-MQTT-1`) or broker `nonce`; and verify `ath === BASE64URL(HASH(ascii(token)))` using a hash function with at least 256-bit collision resistance (SHA-256 or stronger; Section 6.2).
+7. **Bounded Clock Skew & Replay Cache (`iat`, `jti`, `DPoP-Nonce`):** Reject DPoP/PoP proofs where `|now - payload.iat| > 60` seconds. Record `(cnf.jkt, payload.jti)` in an atomic single-use replay cache with TTL `>= 120` seconds, rejecting duplicates with `401 Unauthorized` (or transport auth failure). Gatekeepers under high load **MAY** require `DPoP-Nonce` (RFC 9449 §8).
+8. **Body Claim & Hypermedia Origin Consistency:** If `request.caller_webid` is supplied in Step 2, verify exact string equality with the authenticated `webid` claim (`403 webid_mismatch` on discrepancy). Clients **MUST** reject `3xx` redirects on authenticated calls, verify `Link` header parity against JSON `*_uri` fields, and verify `renegotiate_uri`, `scop-renegotiate-uri`, and `guest_session_uri` match the verified Step 1 `gatekeeper_uri` origin.
 
 ### 6.2 Cryptographic Agility & Post-Quantum Readiness
 
@@ -462,16 +555,16 @@ SCOP is strictly language-, runtime-, and cryptographic-library-agnostic. Implem
 
 1. **IANA JOSE/COSE Algorithm Negotiation:** Implementations **MUST** negotiate and validate asymmetric signature and proof-of-possession algorithms via registered IANA JOSE (`JSON Web Signature and Encryption Algorithms`) and IANA COSE (`COSE Algorithms`, for `coap-v1` / ACE-OAuth) identifiers—advertised through optional `SCOPDiscoveryDocument.supported_algs` and `WWW-Authenticate: DPoP algs=...` parameters—rather than hardcoding any single elliptic curve or signature primitive. This ensures deployments can seamlessly adopt NIST-standardized post-quantum signature schemes (e.g., ML-DSA, SLH-DSA) or hybrid classical/post-quantum composite algorithms without breaking the SCOP wire protocol.
 2. **Minimum 256-Bit Collision-Resistant Digest Strength:** Proof-of-possession token digests (such as `ath`) and public-key thumbprints (`cnf.jkt`, `dpop_jkt`) **MUST** use a collision-resistant cryptographic hash function providing at least **256-bit collision resistance** (SHA-256 or stronger IANA-registered hash algorithms). Digests offering less than 256-bit collision resistance **MUST NOT** be accepted.
-3. **TLS 1.3+ & Hybrid Post-Quantum Key Exchange:** All SCOP HTTP/WebSocket endpoints **MUST** use **TLS 1.3 or later** (and `coaps://` endpoints **MUST** use **DTLS 1.3 or later**, or OSCORE with `>= 128`-bit post-quantum-equivalent symmetric strength), rejecting earlier protocol versions. Deployments **SHOULD** enable hybrid post-quantum key exchange groups (e.g., ML-KEM–based hybrid groups) when available to defend capability negotiations and persona projections against harvest-now, decrypt-later adversaries.
+3. **TLS 1.3+ & Hybrid Post-Quantum Key Exchange:** All SCOP HTTP, WebSocket, and MQTT endpoints (`https://`, `wss://`, `mqtts://`) **MUST** use **TLS 1.3 or later**, `coaps://` endpoints **MUST** use **DTLS 1.3 or later** (or OSCORE with `>= 128`-bit post-quantum-equivalent symmetric strength), and extension transports **MUST** provide `>= 128`-bit post-quantum-equivalent authenticated encryption, rejecting earlier protocol versions and all cleartext schemes. Deployments **SHOULD** enable hybrid post-quantum key exchange groups (e.g., ML-KEM–based hybrid groups) when available to defend capability negotiations and persona projections against harvest-now, decrypt-later adversaries.
 4. **Volatile-Only Ephemeral Guest Session Keys:** In Ephemeral Guest Device Roaming (Section 5), the Borrowed Guest Client **MUST** generate and hold the ephemeral session keypair (`ephemeral_dpop_jwk`) strictly in volatile memory without persisting private key material to non-volatile storage, and **MUST** discard and zeroize the keypair immediately upon session termination (`DELETE <guest_session_uri>`), screen lock, or `maxSessionTtlSeconds` TTL expiry.
 
 ### 6.3 Physical Safety Precedence
 
-Physical device safety interlocks **MUST** execute after tier and mode evaluation and **MUST** override all caller permissions, including `InnerCircle`. Safety transitions (`parked -> driving`) **MUST** revoke or downgrade live media sessions within `1` second and advance `policy_epoch` so subsequent stale-epoch tool/signaling requests receive `409 epoch_revoked` with `renegotiate_uri`.
+Physical device safety interlocks **MUST** execute after tier and mode evaluation and **MUST** override all caller permissions, including `InnerCircle`. Safety transitions (`parked -> driving` or `> 5s` paired-vehicle telemetry heartbeat loss) **MUST** revoke or downgrade live media sessions within `1` second and advance `policy_epoch` so subsequent stale-epoch tool/signaling/MQTT requests receive `409 epoch_revoked` (or MQTT `0x87` `epoch_revoked`) with `renegotiate_uri`.
 
 ### 6.4 Bidirectional Prompt-Injection & UI/Log Spoofing Isolation
 
-Peer-supplied text fields—including `SCOPAccessRequest.intent`, `SCOPAccessResponse.endpoints[].constraints`, MCP tool descriptions, and social `projectedIdentity` fields—**MUST** be stripped of or rejected when containing ASCII/Unicode control characters (`U+0000..U+001F`, `U+007F..U+009F`) or Unicode bidirectional overrides (`U+202A..U+202E`, `U+2066..U+2069`). Both Gatekeepers and Calling Entities **MUST** treat peer strings strictly as untrusted data: `intent` **MUST NOT** influence tier resolution, ACP policy, or tool grants, and peer strings **MUST NOT** be interpolated unescaped into privileged LLM system prompts.
+Peer-supplied and capability text fields—including `SCOPAccessRequest.intent`, `SCOPAccessResponse.endpoints[].constraints`, `allowedTools`, `permitted_tools`, MCP tool descriptions, and social `projectedIdentity` fields—**MUST** be stripped of or rejected when containing ASCII/Unicode control characters (`U+0000..U+001F`, `U+007F..U+009F`) or Unicode bidirectional overrides (`U+202A..U+202E`, `U+2066..U+2069`). Both Gatekeepers and Calling Entities **MUST** treat peer strings strictly as untrusted data: `intent` **MUST NOT** influence tier resolution, ACP policy, or tool grants, and peer strings **MUST NOT** be interpolated unescaped into privileged LLM system prompts.
 
 ### 6.5 Borrowed-Hardware Residual Threat Boundary
 

@@ -31,7 +31,7 @@
         "maxLength": 64,
         "pattern": "^[a-z0-9][a-z0-9._-]*$"
       },
-      "description": "List of normalized transport, MCP, intake, or social-bridge protocol identifiers supported by the caller."
+      "description": "Open, extensible list of standard (e.g., mcp-2026-07-28, webrtc-*, coap-v1, mqtt-v5, matter-1.4, matrix-*, *-bridge, sandboxed-intake-form) or domain/vendor-namespaced (e.g., com.vendor.*, x-*) protocol profile identifiers supported by the caller."
     }
   }
 }

@@ -1,6 +1,6 @@
 {
-  "suite": "SCOP v1.0 Handshake, Capability-Bound Hypermedia, Safety & Privacy Conformance Vectors",
-  "version": "1.0.0",
+  "suite": "SCOP v1.1 Handshake, Extensible Protocols, Capability-Bound Hypermedia, Safety & Privacy Conformance Vectors",
+  "version": "1.1.0",
   "policy_fixture": {
     "principalWebId": "https://sergio.example/profile/card#me",
     "currentMode": "Available",
@@ -8,14 +8,38 @@
     "tiers": {
       "InnerCircle": {
         "members": ["https://alice.example/profile/card#me"],
-        "allowedChannels": ["mcp-2026-07-28", "webrtc-video", "webrtc-audio", "coap-v1"],
-        "allowedTools": ["read_free_busy", "propose_meeting", "book_slot"],
+        "allowedChannels": [
+          "mcp-2026-07-28",
+          "webrtc-video",
+          "webrtc-audio",
+          "coap-v1",
+          "mqtt-v5",
+          "matter-1.4",
+          "com.acme.energy-v1"
+        ],
+        "allowedTools": [
+          "read_free_busy",
+          "propose_meeting",
+          "book_slot",
+          "sub:home/sensors/*",
+          "pub:home/hvac/target",
+          "matter.thermostat.read",
+          "matter.thermostat.set_setpoint",
+          "acme.inverter.read"
+        ],
         "autoApproveScheduling": true
       },
       "Business": {
         "members": ["https://recruiter.example/profile/card#me"],
-        "allowedChannels": ["mcp-2026-07-28", "matrix-messaging", "webrtc-audio"],
-        "allowedTools": ["read_free_busy", "propose_meeting"],
+        "allowedChannels": [
+          "mcp-2026-07-28",
+          "matrix-messaging",
+          "webrtc-audio",
+          "mqtt-v5",
+          "matter-1.4",
+          "com.acme.energy-v1"
+        ],
+        "allowedTools": ["read_free_busy", "propose_meeting", "acme.inverter.read"],
         "schedulingWindow": {
           "timezone": "Europe/Lisbon",
           "days": ["TUE", "WED", "THU"],
@@ -374,6 +398,156 @@
         "error_code": "epoch_revoked",
         "detail": "Active policy_epoch advanced due to a device safety or mode change; renegotiate capabilities.",
         "renegotiate_uri": "https://gk.sergio.example/scop/access"
+      }
+    },
+    {
+      "id": "VEC-10",
+      "description": "InnerCircle Smart Home Hub handshake with extensible supported_protocols (mcp-2026-07-28, mqtt-v5 over mqtts://, matter-1.4 over https://, and vendor extension com.acme.energy-v1 over wss://): MUST grant encrypted endpoints and partition permitted_tools strictly per plugin.",
+      "auth_state": {
+        "dpop_verified": true,
+        "solid_oidc_issuer_verified": true,
+        "authenticated_webid": "https://alice.example/profile/card#me",
+        "dpop_jkt": "0ZcOCORZNYy-DWpqq30jZyJGHTN0d2HglBV3uiguA4I"
+      },
+      "host_state": {
+        "current_mode_override": "Available",
+        "device_type": "home_hub",
+        "motion_state": "stationary",
+        "device_trust": "owner",
+        "installed_plugins": [
+          "mcp-2026-07-28",
+          "mqtt-v5",
+          "matter-1.4",
+          "com.acme.energy-v1"
+        ]
+      },
+      "request": {
+        "caller_webid": "https://alice.example/profile/card#me",
+        "intent": "smart_home_climate_and_solar_sync",
+        "supported_protocols": [
+          "mcp-2026-07-28",
+          "mqtt-v5",
+          "matter-1.4",
+          "com.acme.energy-v1"
+        ]
+      },
+      "expected_http_status": 200,
+      "expected_link_headers": [
+        "<https://w3id.org/scop/v1/schemas/scop-context.json>; rel=\"http://www.w3.org/ns/json-ld#context\"; type=\"application/ld+json\"",
+        "<https://gk.sergio.example/scop/access>; rel=\"https://w3id.org/scop/rel/renegotiate\""
+      ],
+      "expected_response_schema": "access-response.schema.json",
+      "expected_response": {
+        "status": "granted_scoped",
+        "matched_tier": "InnerCircle",
+        "active_mode": "Available",
+        "device_context": {
+          "device_type": "home_hub",
+          "motion_state": "stationary",
+          "device_trust": "owner"
+        },
+        "policy_epoch": 18,
+        "expires_in": 300,
+        "renegotiate_uri": "https://gk.sergio.example/scop/access",
+        "endpoints": [
+          {
+            "protocol": "mcp-2026-07-28",
+            "uri": "https://gk.sergio.example/mcp",
+            "session_token": "eyJhbGciOiJFUzI1NiIsInR5cCI6InNjb3Atc2Vzc2lvbStqd3QiLCJraWQiOiJnay0yMDI2LTEyIn0.eyJpc3MiOiJodHRwczovL2drLnNlcmdpby5leGFtcGxlIiwiYXVkIjoiaHR0cHM6Ly9nay5zZXJnaW8uZXhhbXBsZS9tY3AifQ.sig",
+            "permitted_tools": [
+              "read_free_busy",
+              "propose_meeting",
+              "book_slot"
+            ]
+          },
+          {
+            "protocol": "mqtt-v5",
+            "uri": "mqtts://iot.sergio.example:8883/home/telemetry",
+            "session_token": "eyJhbGciOiJFUzI1NiIsInR5cCI6InNjb3Atc2Vzc2lvbStqd3QiLCJraWQiOiJnay0yMDI2LTEyIn0.eyJpc3MiOiJodHRwczovL2drLnNlcmdpby5leGFtcGxlIiwiYXVkIjoibXF0dHM6Ly9pb3Quc2VyZ2lvLmV4YW1wbGU6ODg4My9ob21lL3RlbGVtZXRyeSJ9.sig",
+            "permitted_tools": [
+              "sub:home/sensors/*",
+              "pub:home/hvac/target"
+            ]
+          },
+          {
+            "protocol": "matter-1.4",
+            "uri": "https://gk.sergio.example/matter/fabric-1",
+            "session_token": "eyJhbGciOiJFUzI1NiIsInR5cCI6InNjb3Atc2Vzc2lvbStqd3QiLCJraWQiOiJnay0yMDI2LTEyIn0.eyJpc3MiOiJodHRwczovL2drLnNlcmdpby5leGFtcGxlIiwiYXVkIjoiaHR0cHM6Ly9nay5zZXJnaW8uZXhhbXBsZS9tYXR0ZXIvZmFicmljLTEifQ.sig",
+            "permitted_tools": [
+              "matter.thermostat.read",
+              "matter.thermostat.set_setpoint"
+            ]
+          },
+          {
+            "protocol": "com.acme.energy-v1",
+            "uri": "wss://iot.sergio.example/acme/energy",
+            "session_token": "eyJhbGciOiJFUzI1NiIsInR5cCI6InNjb3Atc2Vzc2lvbStqd3QiLCJraWQiOiJnay0yMDI2LTEyIn0.eyJpc3MiOiJodHRwczovL2drLnNlcmdpby5leGFtcGxlIiwiYXVkIjoid3NzOi8vaW90LnNlcmdpby5leGFtcGxlL2FjbWUvZW5lcmd5In0.sig",
+            "permitted_tools": [
+              "acme.inverter.read"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "VEC-11",
+      "description": "Business caller during an ephemeral_guest session requesting mqtt-v5, matter-1.4, uncategorized vendor extension com.acme.energy-v1, and matrix-messaging: Stage 3 MUST strip transport (mqtt-v5, matter-1.4) and unclassified (com.acme.energy-v1) channels fail-closed server-side, granting only matrix-messaging.",
+      "auth_state": {
+        "dpop_verified": true,
+        "solid_oidc_issuer_verified": true,
+        "authenticated_webid": "https://recruiter.example/profile/card#me",
+        "dpop_jkt": "NzbLsXh8uDCcd-6MNwXF4W_7noWXFZAfHkxZsRGC9Xs"
+      },
+      "host_state": {
+        "current_mode_override": "Available",
+        "device_type": "workstation",
+        "motion_state": "stationary",
+        "device_trust": "ephemeral_guest",
+        "installed_plugins": [
+          "mqtt-v5",
+          "matter-1.4",
+          "com.acme.energy-v1",
+          "matrix-messaging",
+          "sandboxed-intake-form"
+        ]
+      },
+      "request": {
+        "caller_webid": "https://recruiter.example/profile/card#me",
+        "intent": "guest_device_iot_probe",
+        "supported_protocols": [
+          "mqtt-v5",
+          "matter-1.4",
+          "com.acme.energy-v1",
+          "matrix-messaging"
+        ]
+      },
+      "expected_http_status": 200,
+      "expected_link_headers": [
+        "<https://w3id.org/scop/v1/schemas/scop-context.json>; rel=\"http://www.w3.org/ns/json-ld#context\"; type=\"application/ld+json\"",
+        "<https://gk.sergio.example/scop/access>; rel=\"https://w3id.org/scop/rel/renegotiate\"",
+        "<https://gk.sergio.example/scop/guest-sessions/gs_9b1deb4d>; rel=\"https://w3id.org/scop/rel/guest-session\""
+      ],
+      "expected_response_schema": "access-response.schema.json",
+      "expected_response": {
+        "status": "granted_scoped",
+        "matched_tier": "Business",
+        "active_mode": "Available",
+        "device_context": {
+          "device_type": "workstation",
+          "motion_state": "stationary",
+          "device_trust": "ephemeral_guest"
+        },
+        "policy_epoch": 52,
+        "expires_in": 120,
+        "renegotiate_uri": "https://gk.sergio.example/scop/access",
+        "guest_session_uri": "https://gk.sergio.example/scop/guest-sessions/gs_9b1deb4d",
+        "endpoints": [
+          {
+            "protocol": "matrix-messaging",
+            "uri": "https://gk.sergio.example/bridges/matrix",
+            "session_token": "eyJhbGciOiJFUzI1NiIsInR5cCI6InNjb3Atc2Vzc2lvbStqd3QiLCJraWQiOiJnay0yMDI2LTEyIn0.eyJpc3MiOiJodHRwczovL2drLnNlcmdpby5leGFtcGxlIiwic3ViIjoiaHR0cHM6Ly9yZWNydWl0ZXIuZXhhbXBsZS9wcm9maWxlL2NhcmQjbWUifQ.sig"
+          }
+        ]
       }
     }
   ]
