@@ -1,0 +1,46 @@
+# ADR 0008: Extensible Protocol Profiles, Wire-Interoperable IoT Bindings & Reference Deployment Topologies
+
+- **Status:** Accepted (SCOP v1.1)
+- **Date:** 2026-12-30
+- **Deciders:** SCOP Specification Editors
+
+## Context
+
+SCOP v1.0 established an open string pattern (`^[a-z0-9][a-z0-9._-]*$`) for `supported_protocols`, `allowedChannels`, `endpoints[].protocol`, and `SCOPSessionJWTClaims.scop_protocol`, alongside initial execution bindings for `mcp-2026-07-28`, `webrtc-audio`, `webrtc-video`, `coap-v1`, and `sandboxed-intake-form`. As implementers extend SCOP to publish/subscribe IoT telemetry (MQTT 5.0), local smart-home fabrics (CSA Matter), automotive head-units (Android Auto and Android Automotive OS), and vendor-specific machine-to-machine (M2M) channels, five specification gaps surfaced:
+
+1. **Data-Plane URI Scheme & CoAP Hypermedia Constraints:** `schemas/access-response.schema.json` and `schemas/session-token-claims.schema.json` restricted `endpoints[].uri` and `aud` to `^(https|wss|coaps)://`, blocking native TLS-encrypted transports such as `mqtts://`. Conversely, `authz_info_uri` was required only when `protocol == "coap-v1"`, leaving `coaps://`-hosted Matter Controller bridges or custom CoAP extensions vulnerable to hardcoded `/authz-info` path concatenation.
+2. **Multi-Protocol Capability Partitioning & Guest Fail-Closed Governance:** Generalizing `permitted_tools` across MCP tools, MQTT topic capabilities, and Matter cluster actions requires strict per-endpoint partitioning so an MQTT broker does not learn which MCP calendar tools exist on `/mcp` (and vice versa). Furthermore, custom extension protocols lacked an explicit fail-closed Stage 3 (`ephemeral_guest`) category rule and Stage 2 `EmergencyOnly` physical-actuation suppression rule.
+3. **Interoperable Non-HTTP Sender Constraint & Epoch Recovery (`mqtt-v5` & `matter-1.4`):** Without a standardized MQTT v5.0 Enhanced Authentication method, proof-of-possession JWT profile, and mid-session `policy_epoch` revocation signal, independent MQTT brokers and clients cannot interoperate without falling back to replayable bearer passwords. Similarly, Matter fabrics require a clear cryptographic boundary ensuring Node Operational Certificate (NOC) private keys never leak to external Calling Entities.
+4. **Component Residency & Multi-Device WebID Coordination:** First-time implementers often conflate where the **W3C Solid Pod**, **Trusted Gatekeeper Node**, **Plugins & Hardware Telemetry Adapters**, and **Peripheral / Guest Surfaces** physically reside—particularly how one human WebID spans an always-on cloud/home node and a roaming smartphone behind 5G CGNAT, and how phone-projected **Android Auto** differs from owned native **Android Automotive OS (AAOS)** vehicles and unpaired **rental car** screens.
+
+## Decision
+
+SCOP v1.1 introduces backwards-compatible protocol extensibility, wire-interoperable MQTT v5 and Matter 1.4 execution bindings, and normative deployment topology rules:
+
+1. **Open Protocol Namespace, Per-Endpoint `permitted_tools` Partitioning & Fail-Closed Governance:**
+   - **Two-Tier Protocol Naming:** Protocol identifiers (`^[a-z0-9][a-z0-9._-]*$`, `1..64` chars) comprise well-known SCOP profiles (`mcp-2026-07-28`, `webrtc-audio`, `webrtc-video`, `coap-v1`, `mqtt-v5`, `matter-1.4`, `matrix-messaging`, `*-bridge`, `sandboxed-intake-form`) and collision-free reverse-DNS (`com.vendor.<profile>`, `org.csa.<profile>`) or experimental (`x-<vendor>-<profile>`) extensions.
+   - **Per-Endpoint `permitted_tools` Isolation & Text Hygiene:** `allowedTools` and `permitted_tools` generalize across all capability-bearing protocols (MCP tool names, MQTT topic capabilities such as `sub:home/sensors/*`, and Matter actions such as `matter.thermostat.read`). When a handshake grants multiple endpoints, the Gatekeeper **MUST** partition `permitted_tools` per endpoint so each `endpoints[i]` object and its `SCOPSessionJWT` contain only capabilities registered by that endpoint's plugin. All tool/capability strings **MUST** reject ASCII/Unicode control and Bidi-override characters.
+   - **`EmergencyOnly` Physical Actuation Suppression:** In `EmergencyOnly` mode, `InnerCircle` **MUST** suppress `webrtc-video` and all physical IoT/actuation/transport channels (`coap-*`, `mqtt-*`, `matter-*`, and custom transport extensions) unless explicitly overridden via `modeOverrides.EmergencyOnly`, retaining only `webrtc-audio`, `messaging`, and emergency/read-only tools.
+   - **Gatekeeper-Enforced Stage 3 Guest Categorization:** Protocol category classification is enforced strictly by the Trusted Gatekeeper and verified plugin manifests (never untrusted Pod overrides). `mqtt-*` and `matter-*` map to `transport`. Any custom protocol not mapped to a normative category by a verified Gatekeeper plugin evaluates fail-closed to `"unclassified"` and **MUST** be stripped when `device_trust == "ephemeral_guest"`.
+
+2. **Portable Encrypted Data-Plane URI Validation & Universal `coaps://` Hypermedia:**
+   - Control-plane hypermedia URIs (`gatekeeper_uri`, `renegotiate_uri`, `guest_session_uri`, `jwks_uri`, `guest_device_auth_uri`) remain strictly pinned to queryless `^https://[^?#]+$`.
+   - Data-plane execution URIs (`endpoints[].uri` and `SCOPSessionJWTClaims.aud`) validate against portable JSON Schema Draft 2020-12 rules (`pattern: "^[a-z][a-z0-9+.-]*://"` combined with `not: { pattern: "^(http|ws|coap|mqtt|ftp|telnet)://" }`, avoiding lookahead assertions for RE2/Rust/Go portability). All transports **MUST** enforce TLS 1.3+, DTLS 1.3+, OSCORE, or CASE authenticated encryption.
+   - Whenever `endpoints[i].uri` uses the `coaps://` scheme—regardless of whether `protocol` is `"coap-v1"`, `"matter-1.4"`, or a custom CoAP profile—`endpoints[i].authz_info_uri` (`^coaps://[^?#]+$`) is **REQUIRED**.
+
+3. **Interoperable `mqtt-v5` (`SCOP-DPOP-1`) & Gatekeeper-Mediated `matter-1.4` Profiles:**
+   - **`mqtt-v5` (`SCOP-DPOP-1`):** Uses `mqtts://` (TLS 1.3+) or `wss://` with OASIS MQTT v5.0 Enhanced Authentication (`Authentication Method: "SCOP-DPOP-1"`). The client presents `SCOPSessionJWT` (`aud === endpoints[i].uri`, `scop_protocol == "mqtt-v5"`) paired with an asymmetric proof JWT (`typ: "scop-pop+jwt"`) signed by the key matching `cnf.jkt`, binding `uri`, `ath`, `iat`, `jti`, and the broker's `AUTH` (`0x18`) challenge nonce or RFC 9266 / TLS 1.3 exporter (`EXPORTER-SCOP-MQTT-1`). On a mid-session `policy_epoch` bump, the broker sends `DISCONNECT` (`0x87 Not authorized`) carrying MQTT v5 User Properties `scop-error = "epoch_revoked"` and `scop-renegotiate-uri = "<renegotiate_uri>"`; clients verify same-origin parity with Step 1 `gatekeeper_uri` and perform at most `1` automatic re-handshake.
+   - **`matter-1.4` (Gatekeeper-Mediated CASE Controller Bridge):** Gatekeepers on Home Hubs / Thread Border Routers expose `https://`, `wss://`, or `coaps://` (+ `authz_info_uri`) Matter Controller endpoints and retain local Matter fabric Node Operational Certificate (NOC) private keys inside the trusted boundary, translating authorized `permitted_tools` into local Matter CASE cluster commands.
+
+4. **Component Residency, Multi-Device WebID Delegation & Three-Way Automotive Matrix:**
+   - **Four Distinct Architectural Roles:** Solid Pod (passive identity/policy store under ACP/WAC), Trusted Gatekeeper (active policy/DPoP/safety engine), Plugins & Telemetry Adapters (execution & sensor plane), and Host / Peripheral / Guest Surface.
+   - **Multi-Device Coordination:** A single human WebID coordinates Car + Home + Cloud via an Always-On Front-Door Gatekeeper that delegates `aud`-pinned `endpoints[].uri` targets to paired edge workers (`SPEC.md` §2.0.4), while standalone M2M appliances/vehicles **MAY** operate dedicated per-entity WebIDs.
+   - **Automotive Matrix & `> 5s` Split-Heartbeat Fail-Closed Guard:**
+     1. *Phone-Projected Android Auto (`owner`):* The car head-unit holds zero Pod tokens or DPoP keys. Supports both (a) a Phone-Resident Gatekeeper behind a personal outbound tunnel and (b) an Always-On Cloud/Home Gatekeeper paired with a Phone Telemetry & Media Worker—where any phone heartbeat gap `> 5` seconds (e.g., highway tunnel cellular drop) **MUST** evaluate fail-closed to `motion_state: "unknown"` (suppressing `webrtc-video`).
+     2. *Owned Native Android Automotive OS / AAOS (`owner`):* Enrolled vehicle runtime reading VHAL speed/gear directly with `ETag`-cached Pod policy.
+     3. *Unpaired Rental / Borrowed Vehicle Screen (`ephemeral_guest`):* Zero-trace guest client holding only a volatile RAM `ephemeral_dpop_jwk` approved via Passkey BLE/6-digit SAS, with server-side `InnerCircle` vault stripping and one-tap remote `DELETE <guest_session_uri>` teardown.
+
+## Consequences
+
+- **Positive:** Preserves 100% backwards compatibility with SCOP v1.0 wire messages while enabling vendor-neutral MQTT v5, Matter 1.4, and custom domain-namespaced protocols, RE2-safe schema validation across all major languages, zero cross-plugin tool leakage, and unambiguous physical deployment models.
+- **Negative / Trade-off:** Gatekeeper plugin registries must declare each plugin's owned tool/capability prefixes and normative Stage 3 category so per-endpoint `permitted_tools` partitioning and guest stripping remain deterministic.

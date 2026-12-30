@@ -2,8 +2,8 @@ cff-version: 1.2.0
 title: "SCOP — Sovereign Capability & Session Handshake Protocol Specification"
 message: "If you reference or build upon SCOP in academic publications, standards documents, or software systems, please cite this specification using the metadata below."
 type: standard
-version: "1.0.0"
-date-released: "2026-12-14"
+version: "1.1.0"
+date-released: "2026-12-30"
 url: "https://scop-protocol.github.io/"
 repository-code: "https://github.com/scop-protocol/scop-spec"
 keywords:
@@ -13,16 +13,20 @@ keywords:
   - dpop
   - capability-security
   - model-context-protocol
+  - mqtt
+  - matter
+  - automotive-safety
   - privacy
   - zero-trust
 authors:
   - alias: sblabreu
     name: "SCOP Specification Contributors"
 abstract: >-
-  SCOP (Sovereign Capability & Session Handshake Protocol) v1.0 is an open,
+  SCOP (Sovereign Capability & Session Handshake Protocol) v1.1 is an open,
   decentralized discovery and capability-negotiation protocol enabling AI
-  agents, client applications, M2M peers, and federated social bridges to
-  negotiate end-to-end DPoP sender-constrained sessions with a Principal via
-  W3C WebIDs and Solid Pods, enforcing physical-safety precedence, unlinkable
-  social persona projections, and server-enforced zero-trace guest roaming
-  with zero central registries or third-party lookup tokens.
+  agents, client applications, IoT/Matter/MQTT peers, automotive systems, and
+  federated social bridges to negotiate end-to-end sender-constrained sessions
+  with a Principal via W3C WebIDs and Solid Pods, enforcing physical-safety
+  precedence, per-endpoint capability partitioning, unlinkable social persona
+  projections, and server-enforced zero-trace guest roaming with zero central
+  registries or third-party lookup tokens.
