@@ -1,0 +1,249 @@
+name: Validate SCOP Specification
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "validate-spec-${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: true
+
+jobs:
+  validate-spec:
+    name: validate-spec
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install validation dependencies
+        run: python3 -m pip install --quiet "jsonschema>=4.23,<5" "pyyaml>=6.0,<7"
+
+      - name: Validate schemas, RE2 regexes, vectors/JWTs, SPEC examples, CITATION.cff, and links
+        run: |
+          python3 - <<'PY'
+          import base64
+          import json
+          import pathlib
+          import re
+          import subprocess
+          import sys
+          import tempfile
+          import yaml
+          from jsonschema import Draft202012Validator, FormatChecker
+
+          root = pathlib.Path(".")
+          errors = []
+
+          # 1. Draft 2020-12 Schema & JSON-LD @context validity
+          schemas = {}
+          validators = {}
+          fmt = FormatChecker()
+          for p in sorted((root / "schemas").glob("*.schema.json")):
+              schema = json.loads(p.read_text(encoding="utf-8"))
+              Draft202012Validator.check_schema(schema)
+              schemas[p.name] = schema
+              validators[p.name] = Draft202012Validator(schema, format_checker=fmt)
+          ctx = json.loads((root / "schemas/scop-context.json").read_text(encoding="utf-8"))
+          assert isinstance(ctx.get("@context"), dict), "scop-context.json missing @context object"
+          print(f"[OK] Gate 1: {len(schemas)} Draft 2020-12 schemas + scop-context.json valid")
+
+          # 2. Cross-engine regex portability (Python re + Go RE2)
+          patterns = []
+          def collect_patterns(obj, where):
+              if isinstance(obj, dict):
+                  for k, v in obj.items():
+                      if k == "pattern" and isinstance(v, str):
+                          patterns.append((where, v))
+                      else:
+                          collect_patterns(v, f"{where}.{k}")
+              elif isinstance(obj, list):
+                  for idx, v in enumerate(obj):
+                      collect_patterns(v, f"{where}[{idx}]")
+
+          for name, schema in schemas.items():
+              collect_patterns(schema, name)
+
+          for where, pat in patterns:
+              try:
+                  re.compile(pat)
+              except re.error as exc:
+                  errors.append(f"Python regex error at {where}: {exc}")
+
+          go_src = [
+              "package main",
+              'import ("fmt"; "os"; "regexp")',
+              "func main() {",
+              "  pats := []struct{ where, pat string }{",
+          ]
+          for where, pat in patterns:
+              go_src.append(f"    {{{json.dumps(where)}, {json.dumps(pat)}}},")
+          go_src += [
+              "  }",
+              "  failed := false",
+              "  for _, p := range pats {",
+              "    if _, err := regexp.Compile(p.pat); err != nil {",
+              '      fmt.Fprintf(os.Stderr, "Go RE2 error at %s: %v\\n", p.where, err)',
+              "      failed = true",
+              "    }",
+              "  }",
+              "  if failed { os.Exit(1) }",
+              "}",
+          ]
+          with tempfile.TemporaryDirectory() as td:
+              gp = pathlib.Path(td) / "check_re2.go"
+              gp.write_text("\n".join(go_src), encoding="utf-8")
+              res = subprocess.run(["go", "run", str(gp)], capture_output=True, text=True)
+              if res.returncode != 0:
+                  errors.append(f"Go RE2 check failed:\n{res.stderr.strip()}")
+              else:
+                  print(f"[OK] Gate 2: {len(patterns)} schema patterns valid in Python re & Go RE2")
+
+          # 3. Conformance vectors & decoded JWT validation
+          def b64d_json(seg):
+              raw = base64.urlsafe_b64decode(seg + "=" * (-len(seg) % 4))
+              return json.loads(raw.decode("utf-8"))
+
+          vec_doc = json.loads((root / "vectors/handshake-conformance-vectors.json").read_text(encoding="utf-8"))
+          for err in validators["gatekeeper-policy.schema.json"].iter_errors(vec_doc["policy_fixture"]):
+              errors.append(f"policy_fixture invalid: {err.message}")
+
+          jwt_count = 0
+          for vec in vec_doc["vectors"]:
+              vid = vec["id"]
+              if "request" in vec:
+                  for err in validators["access-request.schema.json"].iter_errors(vec["request"]):
+                      errors.append(f"{vid}.request invalid: {err.message}")
+              if "invalid_request" in vec:
+                  inv_errs = list(validators["access-request.schema.json"].iter_errors(vec["invalid_request"]))
+                  if not inv_errs:
+                      errors.append(f"{vid}.invalid_request unexpectedly passed access-request.schema.json")
+              resp_schema = vec["expected_response_schema"]
+              resp = vec["expected_response"]
+              for err in validators[resp_schema].iter_errors(resp):
+                  errors.append(f"{vid}.expected_response invalid ({resp_schema}): {err.message}")
+              for ep in resp.get("endpoints", []):
+                  tok = ep.get("session_token")
+                  if not tok:
+                      continue
+                  jwt_count += 1
+                  parts = tok.split(".")
+                  if len(parts) != 3:
+                      errors.append(f"{vid} ({ep['protocol']}): session_token must have 3 JWT parts")
+                      continue
+                  hdr = b64d_json(parts[0])
+                  pay = b64d_json(parts[1])
+                  if hdr.get("typ") != "scop-session+jwt":
+                      errors.append(f"{vid} ({ep['protocol']}): JWT typ={hdr.get('typ')!r} != 'scop-session+jwt'")
+                  if hdr.get("alg") in (None, "none") or str(hdr.get("alg")).startswith("HS"):
+                      errors.append(f"{vid} ({ep['protocol']}): JWT alg={hdr.get('alg')!r} must be asymmetric")
+                  for err in validators["session-token-claims.schema.json"].iter_errors(pay):
+                      errors.append(f"{vid} ({ep['protocol']}) JWT payload invalid: {err.message}")
+                  checks = [
+                      ("sub", pay.get("sub"), vec["auth_state"]["authenticated_webid"]),
+                      ("aud", pay.get("aud"), ep["uri"]),
+                      ("scop_protocol", pay.get("scop_protocol"), ep["protocol"]),
+                      ("cnf.jkt", pay.get("cnf", {}).get("jkt"), vec["auth_state"]["dpop_jkt"]),
+                      ("policy_epoch", pay.get("policy_epoch"), resp["policy_epoch"]),
+                      ("device_trust", pay.get("device_trust"), vec["host_state"]["device_trust"]),
+                      ("permitted_tools", pay.get("permitted_tools"), ep.get("permitted_tools")),
+                  ]
+                  for claim, got, exp in checks:
+                      if got != exp:
+                          errors.append(f"{vid} ({ep['protocol']}) JWT {claim}={got!r} != {exp!r}")
+          print(f"[OK] Gate 3: {len(vec_doc['vectors'])} vectors & {jwt_count} decoded JWTs validated")
+
+          # 4. SPEC.md fenced JSON examples validation
+          spec_text = (root / "SPEC.md").read_text(encoding="utf-8")
+          blocks = [json.loads(m.group(1)) for m in re.finditer(r"```json\n(.*?)\n```", spec_text, re.DOTALL)]
+          expected_mapping = [
+              ("Discovery", "discovery.schema.json"),
+              ("AccessRequest", "access-request.schema.json"),
+              ("AccessResponse (granted)", "access-response.schema.json"),
+              ("AccessResponse (fallback)", "access-response.schema.json"),
+              ("ProblemDetails (409)", "problem-details.schema.json"),
+              ("SessionJWTClaims", "session-token-claims.schema.json"),
+              ("GatekeeperPolicy", "gatekeeper-policy.schema.json"),
+              ("SocialProjection", "social-projection.schema.json"),
+          ]
+          if len(blocks) != len(expected_mapping):
+              errors.append(f"SPEC.md has {len(blocks)} JSON blocks; expected {len(expected_mapping)} (update validate-spec.yml mapping if adding examples)")
+          else:
+              for (label, sname), blk in zip(expected_mapping, blocks):
+                  for err in validators[sname].iter_errors(blk):
+                      errors.append(f"SPEC.md example {label} invalid ({sname}): {err.message}")
+              print(f"[OK] Gate 4: {len(blocks)} SPEC.md JSON examples validated")
+
+          # 5. CITATION.cff CFF 1.2.0 metadata check
+          cff = yaml.safe_load((root / "CITATION.cff").read_text(encoding="utf-8"))
+          if str(cff.get("cff-version")) != "1.2.0":
+              errors.append(f"CITATION.cff cff-version={cff.get('cff-version')!r} != '1.2.0'")
+          if cff.get("type") not in ("software", "dataset", None):
+              errors.append(f"CITATION.cff top-level type={cff.get('type')!r} invalid in CFF 1.2.0")
+          for req in ("title", "message", "authors"):
+              if not cff.get(req):
+                  errors.append(f"CITATION.cff missing required key '{req}'")
+          pc = cff.get("preferred-citation")
+          if pc and pc.get("type") != "standard":
+              errors.append(f"CITATION.cff preferred-citation.type={pc.get('type')!r} != 'standard'")
+          print("[OK] Gate 5: CITATION.cff CFF 1.2.0 structure valid")
+
+          # 6. Relative Markdown link integrity
+          broken = []
+          for md in sorted(root.rglob("*.md")):
+              if ".git" in md.parts:
+                  continue
+              text = md.read_text(encoding="utf-8")
+              for m in re.finditer(r"\[[^\]]*\]\(([^)#]+)(?:#[^)]*)?\)", text):
+                  href = m.group(1).strip()
+                  if href.startswith(("http://", "https://", "mailto:")):
+                      continue
+                  if not href:
+                      continue
+                  target = (md.parent / href).resolve()
+                  if not target.exists():
+                      broken.append(f"{md}: broken link '{href}'")
+          errors.extend(broken)
+          if not broken:
+              print("[OK] Gate 6: All relative Markdown links intact")
+
+          if errors:
+              print("\nVALIDATION FAILED:", file=sys.stderr)
+              for e in errors:
+                  print(f"  - {e}", file=sys.stderr)
+              sys.exit(1)
+          print("\nAll specification validation gates passed.")
+          PY
+
+      - name: Verify DCO Signed-off-by trailers on pull request commits
+        if: github.event_name == 'pull_request'
+        run: |
+          set -euo pipefail
+          BASE="${{ github.event.pull_request.base.sha }}"
+          HEAD="${{ github.event.pull_request.head.sha }}"
+          MISSING=0
+          for sha in $(git rev-list --no-merges "${BASE}..${HEAD}"); do
+            if ! git log -1 --format='%(trailers:key=Signed-off-by,valueonly)' "$sha" | grep -qE '.+'; then
+              echo "::error::Commit $sha is missing a DCO 'Signed-off-by:' trailer (use 'git commit -s')"
+              MISSING=1
+            fi
+          done
+          if [ "$MISSING" -ne 0 ]; then
+            exit 1
+          fi
+          echo "[OK] Gate 7: All PR commits include DCO Signed-off-by trailers"

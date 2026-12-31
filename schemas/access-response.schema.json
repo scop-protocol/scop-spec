@@ -103,7 +103,7 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 128,
-              "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u202A-\\u202E\\u2066-\\u2069]+$"
+              "pattern": "^[^\u0000-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]+$"
             },
             "description": "Per-endpoint partitioned capability allowlist (e.g., MCP tool names, MQTT pub/sub topic capabilities, or Matter cluster actions) authorized exclusively for this endpoint's plugin."
           },
@@ -111,7 +111,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 256,
-            "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u202A-\\u202E\\u2066-\\u2069]+$",
+            "pattern": "^[^\u0000-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]+$",
             "description": "Single-line untrusted explanatory constraint string; Calling Entities MUST isolate from LLM system prompts."
           }
         },

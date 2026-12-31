@@ -35,7 +35,7 @@
     },
     "modeOverrides": {
       "type": "object",
-      "description": "Optional per-mode channel suppression overrides intersected with the normative SCOP mode table.",
+      "description": "Optional per-mode channel suppression, denial, or explicit allow-override rules applied alongside the normative SCOP mode table (never bypassing Stage 3 guest rules or Stage 4 physical safety guards).",
       "additionalProperties": false,
       "properties": {
         "Available": { "$ref": "#/$defs/modeRule" },
@@ -125,7 +125,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 128,
-            "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u202A-\\u202E\\u2066-\\u2069]+$"
+            "pattern": "^[^\u0000-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]+$"
           },
           "description": "Authorized capability identifiers (MCP tools, MQTT pub/sub topic filters, Matter cluster actions) partitioned per plugin/endpoint at grant time."
         },
@@ -179,8 +179,21 @@
           "uniqueItems": true,
           "items": {
             "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
             "pattern": "^[a-z0-9][a-z0-9._-]*$"
           }
+        },
+        "allowedChannels": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[a-z0-9][a-z0-9._-]*$"
+          },
+          "description": "Optional explicit per-mode channel allow-overrides (e.g., permitting a designated emergency channel in modeOverrides.EmergencyOnly for InnerCircle); still intersected with the tier's allowedChannels and NEVER bypasses Stage 3 guest suppression or Stage 4 physical safety guards."
         },
         "deniedTiers": {
           "type": "array",

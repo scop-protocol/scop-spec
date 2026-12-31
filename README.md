@@ -145,11 +145,17 @@ flowchart TD
 
 ```text
 scop-spec/
+├── .github/                                  # CI validation workflow, PR template & Issue forms
+│   ├── workflows/validate-spec.yml           # Draft 2020-12, RE2, JWT/vector, CFF, link & DCO checks
+│   ├── PULL_REQUEST_TEMPLATE.md
+│   └── ISSUE_TEMPLATE/
 ├── README.md                                 # Protocol overview, reference topologies, diagrams & schema index
 ├── SPEC.md                                   # SCOP v1.1 normative wire, topology, extensibility, schema & security spec
 ├── AGENTS.md                                 # Conformance rules & invariants for AI coding agents & SDKs
 ├── LICENSE                                   # OWFa 1.0 (Spec/ADRs) & Apache-2.0 (Schemas/Vectors)
-├── CONTRIBUTING.md                           # Developer Certificate of Origin (DCO 1.1) & ADR workflow
+├── CONTRIBUTING.md                           # Workflow, protocol-profile rules, DCO 1.1 & ADR process
+├── SECURITY.md                               # Private vulnerability reporting & coordinated disclosure
+├── CODE_OF_CONDUCT.md                        # Contributor Covenant v2.1
 ├── CITATION.cff                              # CFF 1.2.0 academic & standards citation metadata
 ├── schemas/                                  # JSON Schemas (Draft 2020-12) & JSON-LD context (Apache-2.0)
 │   ├── scop-context.json                     # Canonical JSON-LD 1.1 @context (all *_uri mapped as @id)
@@ -166,6 +172,7 @@ scop-spec/
     ├── assets/                               # Official SCOP hexagonal shield icon & status badges (SVG)
     └── adr/                                  # Foundational Architecture Decision Records (0001-0008)
         ├── README.md
+        ├── template.md
         ├── 0001-self-sovereign-webid-discovery.md
         ├── 0002-end-to-end-dpop-sender-constrained-sessions.md
         ├── 0003-deterministic-three-way-intersection-and-safety-interlocks.md
@@ -178,9 +185,10 @@ scop-spec/
 
 ---
 
-## Contributing, Citation & Royalty-Free Licensing
+## Contributing, Security, Citation & Royalty-Free Licensing
 
-- **Contributions & DCO Sign-Off:** See **[`CONTRIBUTING.md`](./CONTRIBUTING.md)** for the Architecture Decision Record (`ADR`) workflow, schema/vector synchronization rules, and mandatory Developer Certificate of Origin sign-off (`git commit -s`).
+- **Contributions & DCO Sign-Off:** See **[`CONTRIBUTING.md`](./CONTRIBUTING.md)** for the step-by-step workflow, protocol-profile extension rules, Architecture Decision Record (`ADR`) template, automated CI checks ([`validate-spec.yml`](./.github/workflows/validate-spec.yml)), and mandatory Developer Certificate of Origin sign-off (`git commit -s`).
+- **Security & Conduct:** Report vulnerabilities privately per **[`SECURITY.md`](./SECURITY.md)**. Community participation follows **[`CODE_OF_CONDUCT.md`](./CODE_OF_CONDUCT.md)**.
 - **Academic & Standards Citation:** Machine-readable citation metadata (CFF `1.2.0`) is provided in **[`CITATION.cff`](./CITATION.cff)**.
 - **Open Web Foundation & Apache-2.0 Dual Licensing:**
   - The **SCOP Specification & ADRs** ([`SPEC.md`](./SPEC.md) and [`docs/`](./docs/)) are published under the **Open Web Foundation Final Specification Agreement 1.0 (OWFa 1.0)** (Copyright and Royalty-Free Patent Non-Assertion Grants) so anyone worldwide can implement SCOP without licensing fees or patent lock-in.

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a Security or Safety Vulnerability (Private)
+    url: https://github.com/scop-protocol/scop-spec/security/advisories/new
+    about: Do NOT open public issues for security, cryptographic, or safety-interlock vulnerabilities. See SECURITY.md.
+  - name: SCOP Live Showcase & Interactive Simulator
+    url: https://scop-protocol.github.io/
+    about: Explore deployment topologies and test the deterministic five-stage v1.1 handshake simulator.

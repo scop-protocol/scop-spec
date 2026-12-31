@@ -363,14 +363,14 @@ $$\text{EffectiveEndpoints} = F_{\text{caller}}\left(F_{\text{safety}}\left(F_{\
    - *Guest Tier Suppression:* If the Gatekeeper session has `device_trust == "ephemeral_guest"` and the resolved tier appears in `guestDevicePolicy.suppressedTiers`, the effective tier **MUST** be downgraded to `Unknown` (suppressing privileged channels and tools).
 
 2. **Stage 2 — Availability Mode Filter ($F_{\text{mode}}$):**
-   Filter the tier's `allowedChannels` and `allowedTools` through the Principal's `currentMode` (intersected with `modeOverrides[currentMode]` if configured in `/profile/gatekeeper.json`):
+   Filter the tier's `allowedChannels` and `allowedTools` through the Principal's `currentMode` (applying `modeOverrides[currentMode]` if configured in `/profile/gatekeeper.json`, which supports `suppressedChannels`, `deniedTiers`, and explicit per-mode `allowedChannels` allow-overrides):
 
    | `currentMode` | `InnerCircle` Default Rule | `Business` Default Rule | `Unknown` Default Rule |
    | :--- | :--- | :--- | :--- |
-   | `Available` | All configured `allowedChannels` & `allowedTools` | All configured `allowedChannels` & `allowedTools` (subject to `schedulingWindow`) | Configured `allowedChannels` (e.g., `sandboxed-intake-form`) |
+   | `Available` | All configured `allowedChannels` & `allowedTools` | All configured `allowedChannels` & `allowedTools` (subject to `schedulingWindow`) | Configured `allowedChannels` (`sandboxed-intake-form`) |
    | `FocusWork` | All configured `allowedChannels` & `allowedTools` | Suppress `webrtc-video` & `webrtc-audio`; async `mcp-*`, messaging, & permitted non-media channels allowed | Configured `allowedChannels` (`sandboxed-intake-form` only) |
    | `Traveling` | All configured channels intersected with live mobile/automotive safety guards | Suppress `webrtc-video` & `webrtc-audio`; async `mcp-*`, messaging, & permitted non-media channels allowed | Configured `allowedChannels` (`sandboxed-intake-form` only) |
-   | `EmergencyOnly` | Suppress `webrtc-video` and all physical IoT/actuation/transport channels (`coap-*`, `mqtt-*`, `matter-*`, custom transports) unless explicitly overridden; permit `webrtc-audio`, messaging, & emergency/read-only tools | **Deny all channels & tools** (`403 policy_denied`) | **Deny all channels & tools** (`403 policy_denied`) |
+   | `EmergencyOnly` | Suppress `webrtc-video` and all physical IoT/actuation/transport channels (`coap-*`, `mqtt-*`, `matter-*`, custom transports) unless explicitly listed in `modeOverrides.EmergencyOnly.allowedChannels` (still intersected with `tiers.InnerCircle.allowedChannels` and never bypassing Stage 3/4 guards); permit `webrtc-audio`, messaging, & emergency/read-only tools | **Deny all channels & tools** (`403 policy_denied`) | **Deny all channels & tools** (`403 policy_denied`) |
 
 3. **Stage 3 — Guest Category & Projection Overlay ($F_{\text{guest}}$):**
    When `device_trust == "ephemeral_guest"`, retain only channels whose Gatekeeper-verified normative category is present in `guestDevicePolicy.permittedCategories`, and retain only social/messaging bridges listed in `guestDevicePolicy.allowedSocialProjections`:

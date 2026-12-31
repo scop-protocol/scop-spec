@@ -91,7 +91,7 @@
         "type": "string",
         "minLength": 1,
         "maxLength": 128,
-        "pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u202A-\\u202E\\u2066-\\u2069]+$"
+        "pattern": "^[^\u0000-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]+$"
       },
       "description": "Per-endpoint partitioned capability allowlist (e.g., MCP tool names for tools/list and tools/call, MQTT pub/sub topic filters, or Matter cluster actions)."
     }
