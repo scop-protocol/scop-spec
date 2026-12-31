@@ -1,6 +1,6 @@
 # ADR 0007: Capability-Bound Hypermedia, RFC 8288 Link Parity & Mid-Session Epoch Recovery
 
-- **Status:** Accepted (SCOP v1.0)
+- **Status:** Accepted (SCOP v1.0; amended by [ADR 0008](./0008-extensible-protocol-profiles-and-deployment-topologies.md) in SCOP v1.1)
 - **Date:** 2026-12-20
 - **Deciders:** SCOP Specification Editors
 
@@ -23,7 +23,7 @@ SCOP v1.0 adopts **Capability-Bound Hypermedia**—explicit, flat, queryless `*_
    - **`SCOPAccessResponse` (`schemas/access-response.schema.json`):**
      - `renegotiate_uri`: **REQUIRED** when `status == "granted_scoped"`; **MUST** be omitted when `matched_tier == "Unknown"`.
      - `guest_session_uri`: **REQUIRED** when `device_context.device_trust == "ephemeral_guest"` (and delivered simultaneously to the Principal's primary authenticator upon cross-device approval for one-tap remote `DELETE` kill-switch); **MUST** be omitted when `matched_tier == "Unknown"`.
-     - `endpoints[].authz_info_uri`: **REQUIRED** when `endpoints[].protocol == "coap-v1"` (replacing hardcoded `/authz-info`).
+     - `endpoints[].authz_info_uri`: **REQUIRED** when `endpoints[].protocol == "coap-v1"` (replacing hardcoded `/authz-info`). *(Amended in SCOP v1.1 by ADR 0008: required for any `endpoints[i].uri` using `coaps://`, regardless of `protocol`.)*
    - **Queryless Opaque Path Binding:** `gatekeeper_uri`, `renegotiate_uri`, `guest_session_uri`, `jwks_uri`, `guest_device_auth_uri`, and `authz_info_uri` **MUST NOT** contain query (`?`) or fragment (`#`) components, ensuring RFC 9449 DPoP `htu` cryptographically commits to the exact capability or guest-session resource.
 2. **Recoverable `409 Conflict` (`epoch_revoked`) State Transition:**
    - When a Step 3 endpoint rejects a `SCOPSessionJWT` solely because `token.policy_epoch` has been superseded by a safety or mode transition, it **MUST** return `409 Conflict` (`application/problem+json`) with `error_code: "epoch_revoked"`, `type: "https://w3id.org/scop/problems/epoch-revoked"`, a required `renegotiate_uri` field in `SCOPProblemDetails`, and a matching RFC 8288 `Link` header.
@@ -36,7 +36,7 @@ SCOP v1.0 adopts **Capability-Bound Hypermedia**—explicit, flat, queryless `*_
 4. **Redirect Prohibition & Control-Plane vs. Data-Plane Origin Pinning:**
    - HTTP `3xx` redirects **MUST NOT** be emitted by servers or followed by clients on any Step 2 or Step 3 endpoint (`<= 3` `https://` redirects are permitted solely during Step 1 `GET` WebID RDF discovery).
    - **Control-Plane Pinning:** `renegotiate_uri` and `guest_session_uri` **MUST** share the exact HTTPS origin (`scheme + host + port`) of the verified Step 1 `gatekeeper_uri`. Migrating a Gatekeeper to a new origin requires fresh Step 1 WebID RDF re-discovery.
-   - **Data-Plane `aud` Delegation:** `endpoints[].uri` and `endpoints[].authz_info_uri` **MAY** target delegated media/IoT origins (`https://`, `wss://`, `coaps://`) because they receive only Gatekeeper-signed `SCOPSessionJWT` tokens pinned to `aud === endpoints[i].uri`—never the caller's Solid-OIDC identity token.
+   - **Data-Plane `aud` Delegation:** `endpoints[].uri` and `endpoints[].authz_info_uri` **MAY** target delegated media/IoT origins (`https://`, `wss://`, `coaps://`) because they receive only Gatekeeper-signed `SCOPSessionJWT` tokens pinned to `aud === endpoints[i].uri`—never the caller's Solid-OIDC identity token. *(Amended in SCOP v1.1 by ADR 0008: extended to any encrypted scheme, including `mqtts://` and custom encrypted transports.)*
 
 ## Consequences
 

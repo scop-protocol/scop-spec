@@ -1,0 +1,33 @@
+name: Conformance or Schema Bug
+description: Report a defect in schemas/*.json, vectors/*.json, scop-context.json, or CITATION.cff.
+title: "[conformance] "
+labels: ["bug", "triage"]
+body:
+  - type: input
+    id: artifact
+    attributes:
+      label: Affected Schema / Vector / File
+      placeholder: "e.g., schemas/gatekeeper-policy.schema.json, VEC-10"
+    validations:
+      required: true
+  - type: input
+    id: tooling
+    attributes:
+      label: Validator / Language / Engine
+      placeholder: "e.g., Go regexp (RE2), Python jsonschema 4.x, Ajv Draft 2020-12"
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Reproduction Steps & Error Output
+      description: Paste the minimal payload and exact validator error message.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+      description: Reference the matching section of SPEC.md or ADR.
+    validations:
+      required: false

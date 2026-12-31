@@ -1,0 +1,38 @@
+name: Protocol Profile Proposal
+description: Propose a new well-known, vendor-neutral supported_protocols binding for SCOP.
+title: "[profile] "
+labels: ["enhancement", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Note: You do **not** need a PR to use a vendor/domain-namespaced (`com.vendor.*`) or experimental (`x-*`) profile identifier—only for registering a vendor-neutral well-known profile in `SPEC.md` §2.4.
+  - type: input
+    id: identifier
+    attributes:
+      label: Proposed Protocol Identifier
+      description: Must match `^[a-z0-9][a-z0-9._-]*$` (1–64 characters).
+      placeholder: "e.g., ros2-v1, grpc-v1, xmpp-v1"
+    validations:
+      required: true
+  - type: textarea
+    id: transport
+    attributes:
+      label: Encrypted Transport Scheme & Proof-of-Possession Binding
+      description: Specify the encrypted scheme (e.g., https://, wss://, coaps://, mqtts://) and how the handler verifies SCOPSessionJWT (`aud`, `scop_protocol`, `cnf.jkt`). Cleartext schemes are prohibited.
+    validations:
+      required: true
+  - type: textarea
+    id: governance
+    attributes:
+      label: Stage 2 (EmergencyOnly), Stage 3 (Guest Category) & Epoch Revocation
+      description: How should `EmergencyOnly`, `ephemeral_guest` category mapping (`mcp_tools`, `transport`, `messaging`, `social_bridge`, `intake`, or `unclassified`), and mid-session `policy_epoch` bumps behave?
+    validations:
+      required: true
+  - type: textarea
+    id: tools
+    attributes:
+      label: Capability / permitted_tools Partitioning Model
+      description: Provide example entries for `permitted_tools` and confirm hygiene against control/Bidi characters.
+    validations:
+      required: false

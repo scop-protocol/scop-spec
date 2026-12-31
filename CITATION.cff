@@ -1,11 +1,12 @@
 cff-version: 1.2.0
 title: "SCOP — Sovereign Capability & Session Handshake Protocol Specification"
 message: "If you reference or build upon SCOP in academic publications, standards documents, or software systems, please cite this specification using the metadata below."
-type: standard
+type: software
 version: "1.1.0"
 date-released: "2026-12-30"
 url: "https://scop-protocol.github.io/"
 repository-code: "https://github.com/scop-protocol/scop-spec"
+license-url: "https://github.com/scop-protocol/scop-spec/blob/main/LICENSE"
 keywords:
   - decentralized-identity
   - solid-pod
@@ -19,8 +20,8 @@ keywords:
   - privacy
   - zero-trust
 authors:
-  - alias: sblabreu
-    name: "SCOP Specification Contributors"
+  - name: "SCOP Specification Contributors"
+    alias: sblabreu
 abstract: >-
   SCOP (Sovereign Capability & Session Handshake Protocol) v1.1 is an open,
   decentralized discovery and capability-negotiation protocol enabling AI
@@ -30,3 +31,14 @@ abstract: >-
   precedence, per-endpoint capability partitioning, unlinkable social persona
   projections, and server-enforced zero-trace guest roaming with zero central
   registries or third-party lookup tokens.
+preferred-citation:
+  type: standard
+  title: "SCOP — Sovereign Capability & Session Handshake Protocol Specification (v1.1)"
+  version: "1.1.0"
+  year: 2026
+  month: 12
+  url: "https://scop-protocol.github.io/"
+  repository-code: "https://github.com/scop-protocol/scop-spec"
+  authors:
+    - name: "SCOP Specification Contributors"
+      alias: sblabreu

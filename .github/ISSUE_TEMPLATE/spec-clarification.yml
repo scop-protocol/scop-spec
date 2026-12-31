@@ -1,0 +1,36 @@
+name: Specification Clarification
+description: Report an ambiguity, editorial defect, or normative clarification needed in SPEC.md or an ADR.
+title: "[spec] "
+labels: ["documentation", "triage"]
+body:
+  - type: input
+    id: section
+    attributes:
+      label: Affected Document & Section
+      placeholder: "e.g., SPEC.md §2.4.4, ADR 0008, AGENTS.md §3.2"
+    validations:
+      required: true
+  - type: textarea
+    id: current
+    attributes:
+      label: Current Text / Ambiguity
+      description: Quote the unclear text or explain the conflicting interpretations between independent implementations.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Clarification
+      description: Suggest exact wording (using RFC 2119 keywords where normative).
+    validations:
+      required: false
+  - type: dropdown
+    id: impact
+    attributes:
+      label: Estimated Versioning Impact
+      options:
+        - "Patch (editorial / clarification only)"
+        - "Minor (backwards-compatible normative refinement)"
+        - "Major (breaking wire or schema change — requires ADR)"
+    validations:
+      required: true

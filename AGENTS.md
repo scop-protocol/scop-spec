@@ -9,10 +9,10 @@ This repository (`scop-protocol/scop-spec`) is the **single source of truth** fo
 - **Spec-Only Repository:** Do **NOT** commit application source code (Elixir, Rust, TypeScript, Flutter, etc.) into `scop-spec`. Keep implementation code in dedicated implementation repositories.
 - **Permitted Artifacts:**
   - Normative protocol specifications (`SPEC.md`)
-  - Architecture Decision Records (`docs/adr/NNNN-*.md`)
+  - Architecture Decision Records (`docs/adr/NNNN-*.md` and `docs/adr/template.md`)
   - Machine-readable JSON Schemas and JSON-LD vocabularies (`schemas/*.json`)
   - Conformance test vectors (`vectors/*.json`)
-  - Agent, licensing, and contributor governance (`AGENTS.md`, `CONTRIBUTING.md`, `CITATION.cff`, `LICENSE`)
+  - Agent, security, licensing, CI validation, and contributor governance (`AGENTS.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `CITATION.cff`, `LICENSE`, `.github/`)
 
 ---
 
