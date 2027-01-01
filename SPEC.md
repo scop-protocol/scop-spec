@@ -21,6 +21,8 @@ The key words **MUST**, **MUST NOT**, **REQUIRED**, **SHALL**, **SHALL NOT**, **
 | `solid:` | `http://www.w3.org/ns/solid/terms#` | W3C Solid terms (`solid:oidcIssuer`) |
 | `as:` | `https://www.w3.org/ns/activitystreams#` | W3C ActivityStreams terms (`as:alsoKnownAs`) |
 
+**Identifier resolution (informative).** The `https://w3id.org/scop/` identifiers are permanent redirects maintained via the w3id.org service. `https://w3id.org/scop/ns` returns `303` to the JSON-LD context for `Accept: application/ld+json` or `application/json`, and to this section otherwise; `https://w3id.org/scop/v1/schemas/<file>` and `https://w3id.org/scop/v1.x.y/schemas/<file>` redirect to the published JSON Schemas (`application/json`); `https://w3id.org/scop/rel/*` and `https://w3id.org/scop/problems/*` redirect to the relevant sections of this specification. These IRIs are identifiers; the wire protocol does not require dereferencing them at runtime.
+
 ### 1.2 System Actors
 
 - **Principal:** The person, vehicle, home hub, or M2M node being contacted. A Principal owns a persistent HTTPS **WebID** (e.g., `https://sergio.example/profile/card#me`) and a **W3C Solid Pod** storing policy and persona projection documents under user-controlled Access Control Policies (ACP/WAC).

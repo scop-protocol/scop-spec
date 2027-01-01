@@ -139,6 +139,15 @@ flowchart TD
 | **[`gatekeeper-policy.schema.json`](./schemas/gatekeeper-policy.schema.json)** | `SCOPGatekeeperPolicy` (`/profile/gatekeeper.json` tiers, modes, IANA `schedulingWindow`, `guestDevicePolicy`). |
 | **[`social-projection.schema.json`](./schemas/social-projection.schema.json)** | `SCOPSocialPersonaProjection` (`/profile/projections/<plugin>.json` isolated persona & verified inbound routing). |
 
+### Permanent Identifiers (`https://w3id.org/scop/`)
+
+| Identifier | Resolves to |
+| :--- | :--- |
+| `https://w3id.org/scop/ns` | JSON-LD context (`Accept: application/ld+json` / `application/json`), otherwise [`SPEC.md` §1.1](./SPEC.md) (`303`) |
+| `https://w3id.org/scop/v1/schemas/<file>.json` | Current v1 JSON Schemas on GitHub Pages |
+| `https://w3id.org/scop/v1.x.y/schemas/<file>.json` | Immutable per-release schemas (e.g. `v1.1.0`) |
+| `https://w3id.org/scop/rel/*`, `https://w3id.org/scop/problems/*` | Link relation / problem type sections of [`SPEC.md`](./SPEC.md) (`303`) |
+
 ---
 
 ## Repository Structure
